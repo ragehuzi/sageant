@@ -46,6 +46,7 @@ namespace SageantWebApi.Controllers
 
         // POST api/sageant/permissions
         // body: { "code": "order.edit", "description": "Edit orders" }
+        [Authorize(Policy = "OrgOnly")]
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] CreatePermissionRequest req)
         {
@@ -65,6 +66,7 @@ namespace SageantWebApi.Controllers
 
         // PATCH api/sageant/permissions/{id}
         // body: send only what changes: { "code": "...", "description": "..." }
+        [Authorize(Policy = "OrgOnly")]
         [HttpPatch("{id:int}")]
         public async Task<IActionResult> Update(int id, [FromBody] UpdatePermissionRequest req)
         {
@@ -94,6 +96,7 @@ namespace SageantWebApi.Controllers
 
         // DELETE api/sageant/permissions/{id}
         // blocked while any role still uses it
+        [Authorize(Policy = "OrgOnly")]
         [HttpDelete("{id:int}")]
         public async Task<IActionResult> Delete(int id)
         {

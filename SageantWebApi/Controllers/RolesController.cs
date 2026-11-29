@@ -24,7 +24,19 @@ namespace SageantWebApi.Controllers
         // org id from the token; our tokens always have it
         private long OrgId => long.Parse(User.FindFirstValue("org_id")!);
 
+        // org token may read any role; a team member only their own current role
+        private async Task<bool> CanRead(long roleId)
+        {
+            if (User.FindFirstValue("kind") != "user")
+                return true;
+            if (!long.TryParse(User.FindFirstValue("user_id"), out var userId))
+                return false;
+            return await _db.Users.AnyAsync(u =>
+                u.OrgId == OrgId && u.UserId == userId && u.RoleId == roleId && u.IsActive);
+        }
+
         // GET api/sageant/roles
+        [Authorize(Policy = "OrgOnly")]
         [HttpGet]
         public async Task<IActionResult> GetAll()
         {
@@ -49,6 +61,9 @@ namespace SageantWebApi.Controllers
         [HttpGet("{id:long}")]
         public async Task<IActionResult> GetOne(long id)
         {
+            if (!await CanRead(id))
+                return Forbid();
+
             var role = await _db.Roles
                 .AsNoTracking()
                 .Where(r => r.OrgId == OrgId && r.RoleId == id)
@@ -70,6 +85,7 @@ namespace SageantWebApi.Controllers
 
         // POST api/sageant/roles
         // body: { "roleName": "Manager" }
+        [Authorize(Policy = "OrgOnly")]
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] RoleRequest req)
         {
@@ -93,6 +109,7 @@ namespace SageantWebApi.Controllers
 
         // PATCH api/sageant/roles/{id}
         // body: { "roleName": "Senior Manager" }
+        [Authorize(Policy = "OrgOnly")]
         [HttpPatch("{id:long}")]
         public async Task<IActionResult> Update(long id, [FromBody] RoleRequest req)
         {
@@ -118,6 +135,7 @@ namespace SageantWebApi.Controllers
 
         // DELETE api/sageant/roles/{id}
         // blocked for system roles and for roles that still have users
+        [Authorize(Policy = "OrgOnly")]
         [HttpDelete("{id:long}")]
         public async Task<IActionResult> Delete(long id)
         {
@@ -139,6 +157,9 @@ namespace SageantWebApi.Controllers
         [HttpGet("{id:long}/permissions")]
         public async Task<IActionResult> GetPermissions(long id)
         {
+            if (!await CanRead(id))
+                return Forbid();
+
             if (!await _db.Roles.AnyAsync(r => r.OrgId == OrgId && r.RoleId == id))
                 return NotFound(new { message = "Role not found." });
 
@@ -154,6 +175,7 @@ namespace SageantWebApi.Controllers
 
         // PUT api/sageant/roles/{id}/permissions
         // body: { "permissionIds": [1, 4, 7] }  replaces the whole list; [] removes all
+        [Authorize(Policy = "OrgOnly")]
         [HttpPut("{id:long}/permissions")]
         public async Task<IActionResult> SetPermissions(long id, [FromBody] SetPermissionsRequest req)
         {

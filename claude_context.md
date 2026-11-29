@@ -14,11 +14,11 @@ How to use: read only this index, then read the section you need with `Read offs
 | 5 | Configuration and secrets | L88 | .env, App settings, Jwt keys, DB roles |
 | 6 | Code state (API) | L98 | packages, Program.cs, scaffold |
 | 7 | Organisation endpoints (signup, login, me) | L116 | auth, JWT, signup, logo upload |
-| 7a | Users, roles, permissions endpoints | L139 | users/roles/permissions CRUD |
-| 8 | Database | L163 | tables, indexes, schema files |
-| 9 | API conventions and decisions | L173 | how to write new endpoints |
-| 10 | Open items | L183 | what is left to do |
-| 11 | Session log | L196 | what changed and when |
+| 7a | Users, roles, permissions endpoints | L140 | users/roles/permissions CRUD |
+| 8 | Database | L168 | tables, indexes, schema files |
+| 9 | API conventions and decisions | L178 | how to write new endpoints |
+| 10 | Open items | L188 | what is left to do |
+| 11 | Session log | L201 | what changed and when |
 
 Other rule files: `SageantWebApi/CLAUDE.md` (API working rules), `SageantFrontend/CLAUDE.md` (frontend rules).
 
@@ -122,6 +122,7 @@ File: `SageantWebApi/Controllers/OrganisationController.cs`. Base route `api/sag
 | `POST /signup` | open | form-data: `email` (req, max 150), `password` (req, 8-100), `name` (req, max 150), `website` (opt, URL, max 255), `logo` (opt file png/jpg/webp, max 2 MB) | `201` orgId, name, website, logoStorageKey, currency, timezone, message. No token. `409` duplicate email. `400` bad input. |
 | `POST /login` | open | JSON `{ email, password }` | `200` orgId, name, logoStorageKey, currency, timezone, token, expiresAt. `401` "Invalid email or password." |
 | `GET /me` | `[Authorize]` | header `Authorization: Bearer <token>` | `200` org info for `org_id` from the token. Test endpoint, can be removed later. |
+| `GET /list` | open | none | `200` `[{ orgId, name }]` for the sign-in dropdown (public on purpose; anyone can list orgs). |
 | `PATCH /{id}` | `[Authorize]`, `{id}` must equal token `org_id` (else 403) | form-data, only fields to change: `name, email, password, currentPassword, website, removeWebsite, logo, removeLogo, timezone, currency` | `200` orgId, name, email, website, logoStorageKey, currency, timezone. `400` bad input / nothing sent / wrong currentPassword, `404`, `409` email taken, `502` logo upload failed (nothing changed). |
 
 Signup details: email trimmed + lowercased; duplicate check in code plus the DB unique index (catch `PostgresException` 23505 → 409); password hashed with BCrypt; currency/timezone from DB defaults; logo uploaded after the row is saved to `organisations/{orgId}/logo.{ext}` in the private container, path saved in `logo_storage_key`. If upload fails the account stays, `logoStorageKey` is null, `message` explains, error logged. Container must already exist. Only extension + content type are checked, not file bytes.
@@ -138,10 +139,14 @@ Demo org: "Demo Shop", org_id 1, PKR, Asia/Karachi. Ask Huzaifa for its email an
 
 ## 7a. Users, roles, permissions endpoints
 
-Files: `Controllers/RolesController.cs`, `PermissionsController.cs`, `UsersController.cs`. All `[Authorize]` with the **org token** (users cannot log in yet). Every query filtered by `org_id` from the token (`private long OrgId`). JSON bodies. PATCH = send only fields to change. Unique-index errors (23505) caught and returned as `409`.
+Files: `Controllers/RolesController.cs`, `PermissionsController.cs`, `UsersController.cs`. All `[Authorize]`; see token kinds below. Every query filtered by `org_id` from the token (`private long OrgId`). JSON bodies. PATCH = send only fields to change. Unique-index errors (23505) caught and returned as `409`.
+
+Token kinds (30 Nov): org token has `kind=org` (old tokens without `kind` also count as org); user token has `kind=user, org_id, user_id, role_id, name`. Policies in `Program.cs`: `OrgOnly` (kind != user) and `UserOnly`. All create/update/delete, `GET roles`, `GET users*`, user photo, `organisation/me` and org PATCH are **OrgOnly**. A user token may call: `GET users/me`, `GET roles/{id}` and `GET roles/{id}/permissions` **only for their own current role** (checked in DB, user must be active), `GET permissions*`.
 
 | Route (`api/sageant/...`) | What it does |
 |---|---|
+| `POST users/login` `{ orgId, email, password }` | open; `401` generic if wrong or deactivated; sets `last_login_at`; returns `{ user, org: { orgId, name, logoUrl, currency, timezone }, token, expiresAt }` |
+| `GET users/me` | UserOnly; `{ user, org }`; `401` if deactivated |
 | `GET roles`, `GET roles/{id}` | list (with userCount) / one role with its permissions |
 | `POST roles` `{ roleName }` | create, never `is_system`; `409` duplicate name in org |
 | `PATCH roles/{id}` `{ roleName }` | rename; `409` if system role or name taken |
@@ -158,7 +163,7 @@ Files: `Controllers/RolesController.cs`, `PermissionsController.cs`, `UsersContr
 | `DELETE users/{id}` | **deactivates** (`is_active = false`), row kept |
 | `POST users/{id}/photo` (form-data `photo`), `DELETE users/{id}/photo` | png/jpg/webp max 2 MB to `users/{orgId}/{userId}/photo-{guid}.ext`; old blob deleted after save; all user responses have `profileImageStorageKey` + `profileImageUrl` (24 h SAS) |
 
-Known limits: permissions are shared, so any org can change or delete codes for everyone (user's choice, 29 Nov). Permission codes are stored but **not checked** yet. System roles can only be made with SQL. A user email may equal an organisation email (separate tables).
+Known limits: a deactivated user's token still passes `GET permissions` until it expires. Permissions are shared, so any org can change or delete codes for everyone (user's choice, 29 Nov). Permission codes are stored but **not checked** yet. System roles can only be made with SQL. A user email may equal an organisation email (separate tables).
 
 ## 8. Database
 
@@ -199,4 +204,4 @@ Known limits: permissions are shared, so any org can change or delete codes for 
 - **20 Nov**: saved this file and `SageantWebApi/CLAUDE.md`. BCrypt build error fixed (4.2.0). Login changed to name + password, tested locally (200/401).
 - **20-22 Nov**: `email` column added by Huzaifa and scaffolded. Login changed to email + password (case-insensitive). JWT added (package, Program.cs, `CreateToken`, `/me`). Jwt keys added to `.env` and Azure.
 - **22-23 Nov**: Signup endpoint with optional logo upload to Blob (`Azure.Storage.Blobs`). Routes made lowercase: `/signup`, `/login`, `/me`. Discussed restricted DB role (deferred).
-- **29 Nov**: this file restructured with an index. PATCH /{id} update endpoint added. logoUrl (24 h SAS) added to login, me, PATCH. Repo now also has `SageantFrontend/`, user/role/permission entities and root SQL script. Users, roles, permissions CRUD controllers added (org token). User photo endpoints added.
+- **29 Nov**: this file restructured with an index. PATCH /{id} update endpoint added. logoUrl (24 h SAS) added to login, me, PATCH. Repo now also has `SageantFrontend/`, user/role/permission entities and root SQL script. Users, roles, permissions CRUD controllers added (org token). User photo endpoints added. 30 Nov: org list, user login, users/me, token kinds + OrgOnly/UserOnly policies.

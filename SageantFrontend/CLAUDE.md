@@ -133,7 +133,7 @@ src/
 │   └── orders/, inventory/, customers/ ...   (later, same shape)
 └── shared/
     ├── components/      Header, Footer, Icon, OrgAvatar, Leaves, ImageCropper (square logo crop), app-shell/ (sidebar + top bar with notifications and org menu), form/ (FormParts, SearchSelect: dropdown with search)
-    ├── lib/             cache.js (useQuery, setQueryData, invalidate, prefetch: remembered API data), http.js (the only fetch), session.js (useSession, updateSession, authHeader), organisation.js (refreshSession: GET /me or /user/me, run by the shell), access.js (RBAC registry: MENU, SETTINGS_MENU, ACCESS_MENUS, can(session, key, action), isOwner), userSession.js, nav.jsx, validate.js, format.js
+    ├── lib/             cache.js (useQuery, setQueryData, invalidate, prefetch: remembered API data), http.js (the only fetch), session.js (useSession, updateSession, authHeader), organisation.js (refreshSession: GET /organisation/me or /users/me, run by the shell), access.js (RBAC registry: MENU, SETTINGS_MENU, ACCESS_MENUS, can(session, key, action), isOwner), userSession.js, nav.jsx, validate.js, format.js
     ├── styles/          index.css (colour tokens, base, buttons), mobile.css (phone rules, imported last in App.jsx)
     └── assets/          logos
 ```

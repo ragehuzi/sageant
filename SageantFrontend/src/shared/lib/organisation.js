@@ -1,7 +1,7 @@
 import { request } from '@/shared/lib/http.js'
 import { authHeader, getSession, onSessionChange, updateSession } from '@/shared/lib/session.js'
 import { isOwner } from '@/shared/lib/access.js'
-import { userSessionFields } from '@/shared/lib/userSession.js'
+import { USER_ME, userSessionFrom } from '@/shared/lib/userSession.js'
 
 // GET /me: the signed-in organisation. Saves the fresh details into the session,
 // so the top bar, sidebar and pages all show the same thing.
@@ -12,11 +12,12 @@ export async function fetchMyOrganisation() {
   return org
 }
 
-// GET /user/me: the signed-in team member, their organisation, role and permissions.
+// GET /users/me: the signed-in team member, their organisation, role and permissions.
 // Re-read on every page so a role change takes effect without signing out.
 export async function fetchMyUser() {
-  const data = await request('/api/sageant/user/me', { headers: authHeader() })
-  updateSession(userSessionFields(data))
+  const token = getSession()?.token
+  const data = await request(USER_ME, { headers: authHeader() })
+  updateSession(await userSessionFrom(data, token)) // token/expiresAt stay as they were (undefined is skipped)
   return data
 }
 

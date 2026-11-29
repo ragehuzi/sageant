@@ -1,9 +1,8 @@
 import { request } from '@/shared/lib/http.js'
 import { saveSession } from '@/shared/lib/session.js'
-import { userSessionFields } from '@/shared/lib/userSession.js'
+import { USER_LOGIN, userSessionFrom } from '@/shared/lib/userSession.js'
 
 const ORG = '/api/sageant/organisation'
-const USER = '/api/sageant/user'
 
 // Owner sign-in: the organisation's own email and password. Owners can do everything.
 export async function login(email, password) {
@@ -26,12 +25,12 @@ export async function listOrganisations() {
 // Team member sign-in, inside the chosen organisation. The response carries the
 // member's role and permission codes, which decide what they see.
 export async function loginUser(orgId, email, password) {
-  const data = await request(`${USER}/login`, {
+  const data = await request(USER_LOGIN, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ orgId, email, password }),
+    body: JSON.stringify({ orgId: Number(orgId), email, password }),
   })
-  saveSession(userSessionFields({ ...data, email: data.email ?? email.trim().toLowerCase() }))
+  saveSession(await userSessionFrom(data, data.token))
   return data
 }
 

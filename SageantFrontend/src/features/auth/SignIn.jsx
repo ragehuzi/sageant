@@ -79,7 +79,7 @@ export default function SignIn() {
         if (!live) return
         setOrgs([])
         setOrgsError(
-          err.status === 404 ? "Team sign-in isn't switched on yet. Ask your organisation owner." : err.message,
+          err.status === 404 || err.status === 405 ?"Team sign-in isn't switched on yet. Ask your organisation owner." : err.message,
         )
       })
     return () => {

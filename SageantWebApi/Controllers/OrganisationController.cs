@@ -151,9 +151,24 @@ namespace SageantWebApi.Controllers
             });
         }
 
+        // GET api/sageant/organisation/list
+        // open to anyone: only id and name, for the sign-in dropdown
+        [AllowAnonymous]
+        [HttpGet("list")]
+        public async Task<IActionResult> List()
+        {
+            var orgs = await _db.Organisations
+                .AsNoTracking()
+                .OrderBy(o => o.Name)
+                .Select(o => new { o.OrgId, o.Name })
+                .ToListAsync();
+
+            return Ok(orgs);
+        }
+
         // GET api/sageant/organisation/me
-        // header: Authorization: Bearer <token>
-        [Authorize]
+        // header: Authorization: Bearer <org token>
+        [Authorize(Policy = "OrgOnly")]
         [HttpGet("me")]
         public async Task<IActionResult> Me()
         {
@@ -183,7 +198,7 @@ namespace SageantWebApi.Controllers
         // header: Authorization: Bearer <token>
         // form-data: send only the fields to change: name, email, password, currentPassword,
         // website, removeWebsite, logo (file), removeLogo, timezone, currency
-        [Authorize]
+        [Authorize(Policy = "OrgOnly")]
         [HttpPatch("{id:long}")]
         public async Task<IActionResult> Update(long id, [FromForm] UpdateOrganisationRequest req)
         {
@@ -353,7 +368,8 @@ namespace SageantWebApi.Controllers
                 claims: new[]
                 {
                     new Claim("org_id", orgId.ToString()),
-                    new Claim("name", orgName)
+                    new Claim("name", orgName),
+                    new Claim("kind", "org")
                 },
                 expires: expiresAt,
                 signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));

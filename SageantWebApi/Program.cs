@@ -40,6 +40,14 @@ builder.Services
         };
     });
 
+// two kinds of token: the organisation (kind=org) and a team member (kind=user)
+// old org tokens have no kind, so anything that is not "user" counts as org
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("OrgOnly", p => p.RequireAssertion(c => c.User.FindFirst("kind")?.Value != "user"));
+    options.AddPolicy("UserOnly", p => p.RequireClaim("kind", "user"));
+});
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
