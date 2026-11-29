@@ -1,0 +1,1071 @@
+/* ---------- Team & access: roles, permissions, users ---------- */
+
+.team-tab {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.team-tab code {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.875em;
+}
+
+/* ---------- List header: title + count, search, Create button ---------- */
+.team-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.team-list-count {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--slate);
+}
+
+.team-search {
+  position: relative;
+  display: block;
+  width: min(100%, 16rem);
+}
+
+.team-search .icon {
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--slate);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.team-search input {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.375rem 0.75rem 0.375rem 2.25rem;
+  border: 1.5px solid color-mix(in srgb, var(--slate) 30%, var(--white));
+  border-radius: 0.75rem;
+  background: var(--white);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+}
+
+.team-search input:focus-visible {
+  outline: none;
+  border-color: var(--jade-strong);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--jade) 30%, transparent);
+}
+
+.team-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  justify-self: start;
+  font-size: 0.9375rem;
+  color: var(--slate);
+  cursor: pointer;
+}
+
+.team-check input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--jade-strong);
+}
+
+/* ---------- Shared bits ---------- */
+/* Forms sit straight on the white page (no box around them) */
+.team-card {
+  padding: 0;
+}
+
+.team-card-head {
+  margin-bottom: 1.25rem;
+}
+
+.team-card-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--teal);
+  overflow-wrap: anywhere;
+}
+
+.team-card-head p {
+  margin: 0.25rem 0 0;
+  font-size: 0.9375rem;
+  color: var(--slate);
+}
+
+.team-muted {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--slate);
+}
+
+.team-muted a {
+  color: var(--jade-strong);
+  font-weight: 650;
+}
+
+.team-badge {
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  background: var(--cream);
+  box-shadow: inset 0 0 0 1px var(--brass);
+  color: var(--brass-ink);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.team-role-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.75rem;
+  background: var(--mint-soft);
+  color: var(--jade-strong);
+}
+
+/* Small text buttons and the inline "Delete? Yes / No" */
+.team-link-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0 0.625rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--jade-strong);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.team-link-btn:hover:not(:disabled) {
+  background: var(--tint);
+}
+
+.team-link-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.team-link-btn--danger {
+  color: var(--terracotta-ink);
+}
+
+.team-link-btn:disabled {
+  color: color-mix(in srgb, var(--slate) 55%, var(--white));
+  cursor: not-allowed;
+}
+
+.team-confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.team-confirm-q {
+  margin-right: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--teal);
+}
+
+.team-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+/* Status always has an icon and a word, never colour alone */
+.team-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.team-status .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.team-status--on {
+  background: color-mix(in srgb, var(--mint) 14%, var(--white));
+  color: var(--jade-strong);
+}
+
+.team-status--off {
+  background: var(--cream);
+  color: var(--slate);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* Loading / error / empty */
+.team-state {
+  display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+  padding: 3rem 1rem;
+  border-block: 1px solid var(--line);
+  text-align: center;
+  color: var(--slate);
+}
+
+.team-state strong {
+  font-size: 1.0625rem;
+  color: var(--teal);
+}
+
+.team-state p {
+  max-width: 40ch;
+  margin: 0 0 0.5rem;
+}
+
+.team-state--error p {
+  color: var(--rose-ink);
+}
+
+/* ---------- List view (roles, permissions): a light table ----------
+   Column headings, compact rows divided by lines, click a row to open it.
+   The heading row and the rows share one grid so the columns line up. */
+.team-ltable {
+  --team-cols: 2rem minmax(10rem, 1fr) minmax(0, 1.6fr) 11.5rem;
+}
+
+.team-lcols {
+  display: grid;
+  grid-template-columns: var(--team-cols);
+  gap: 1rem;
+  padding: 0.5rem 0.5rem;
+  border-block: 1px solid var(--line);
+  background: var(--paper);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--slate);
+}
+
+/* The first heading covers the icon column and the name column */
+.team-lcols span:first-child {
+  grid-column: 1 / span 2;
+}
+
+.team-lrows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+}
+
+.team-lrow {
+  display: grid;
+  grid-template-columns: var(--team-cols, 2rem minmax(10rem, 1fr) minmax(0, 1.6fr) 11.5rem);
+  align-items: center;
+  gap: 0.375rem 1rem;
+  padding: 0.5rem 0.5rem;
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease);
+}
+
+.team-lrow + .team-lrow {
+  border-top: 1px solid var(--line);
+}
+
+.team-lrow:hover {
+  background: color-mix(in srgb, var(--mint-soft) 35%, var(--white));
+}
+
+.team-lrow .team-role-mark {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+}
+
+.team-lrow .team-role-mark .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.team-lrow-text {
+  font-size: 0.9375rem;
+  color: var(--slate);
+  overflow-wrap: anywhere;
+}
+
+.team-lrow-title {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.team-lrow-title h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.team-lrow-title h3 a {
+  color: var(--teal);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.team-lrow-title h3 a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.team-lrow-title h3 code {
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.375rem;
+  background: var(--mint-soft);
+  font-weight: 600;
+}
+
+.team-lrow-title > span {
+  font-size: 0.875rem;
+  color: var(--slate);
+  overflow-wrap: anywhere;
+}
+
+.team-lrow-body {
+  min-width: 0;
+}
+
+.team-lrow-body .team-muted {
+  font-size: 0.875rem;
+}
+
+.team-lrow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.125rem;
+}
+
+.team-lrow > .notice {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+/* Rows the viewer can't open (no roles.update) */
+.team-lrow.is-static {
+  cursor: default;
+}
+
+/* Per-menu access summary in the Roles list: "Inventory C R U" */
+.team-access-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-access-sum li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.75rem;
+  padding: 0 0.5rem;
+  border-radius: 0.5rem;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--teal);
+}
+
+.team-access-sum li span[aria-hidden] {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--jade-strong);
+}
+
+.team-access-sum .team-access-more {
+  background: none;
+  box-shadow: none;
+  color: var(--slate);
+}
+
+/* ---------- Role page: name + access matrix ---------- */
+.team-access {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 52rem;
+}
+
+.team-access-name {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 26rem;
+}
+
+.team-access-name .field {
+  margin-bottom: 0;
+}
+
+.team-access-extra {
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.team-row-actions--start {
+  justify-content: flex-start;
+  margin-top: 0;
+}
+
+.team-matrix-wrap {
+  overflow-x: auto;
+  border-block: 1px solid var(--line);
+}
+
+.team-matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.team-matrix thead th {
+  padding: 0.5rem 0.5rem;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--slate);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.team-matrix thead th:first-child {
+  text-align: left;
+}
+
+.team-matrix-group th {
+  padding: 0.75rem 0.5rem 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--jade-strong);
+  text-align: left;
+}
+
+.team-matrix tbody tr:not(.team-matrix-group) {
+  border-bottom: 1px solid var(--line);
+}
+
+.team-matrix tbody tr:not(.team-matrix-group):hover {
+  background: color-mix(in srgb, var(--mint-soft) 30%, var(--white));
+}
+
+.team-matrix tbody th[scope='row'] {
+  padding: 0.375rem 0.5rem;
+  font-weight: 600;
+  color: var(--teal);
+  text-align: left;
+}
+
+.team-matrix-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.team-matrix-menu .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--slate);
+}
+
+.team-matrix tr.is-on .team-matrix-menu .icon {
+  color: var(--jade-strong);
+}
+
+.team-matrix td {
+  width: 5.5rem;
+  padding: 0;
+  text-align: center;
+}
+
+/* The whole cell is the click target (44px tall) */
+.team-matrix-cell {
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.team-matrix-cell input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--jade-strong);
+  cursor: inherit;
+}
+
+.team-matrix-cell:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+.team-matrix-cell:has(input:disabled:not(:checked)) input {
+  opacity: 0.4;
+}
+
+.team-matrix-cap {
+  display: none; /* shown on phones, where there is no header row */
+}
+
+.team-matrix-na {
+  color: color-mix(in srgb, var(--slate) 45%, var(--white));
+}
+
+/* ---------- Profile photo field (user page) ---------- */
+.team-photo {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.team-photo-avatar.org-avatar {
+  border-radius: 50%;
+}
+
+.team-photo-side {
+  min-width: 0;
+}
+
+.team-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.team-photo-side .field-hint {
+  margin-top: 0.375rem;
+}
+
+/* ---------- User cards: horizontal (photo left, details right), like kanban cards ---------- */
+.team-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-ucard {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  column-gap: 1rem;
+  height: 100%;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--white);
+  text-align: left;
+  transition: box-shadow 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.team-ucard:hover {
+  border-color: color-mix(in srgb, var(--jade) 35%, var(--line));
+  box-shadow: 0 12px 28px -22px rgb(22 64 59 / 0.45);
+}
+
+.team-ucard.is-inactive {
+  background: var(--paper);
+}
+
+.team-ucard.is-inactive .team-ucard-photo {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+
+/* Everything except the photo sits in the right-hand column */
+.team-ucard > * {
+  grid-column: 2;
+}
+
+/* Status label + "⋮" menu in the top-right corner */
+.team-ucard-corner {
+  position: absolute;
+  top: 0.625rem;
+  right: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.team-more {
+  position: relative;
+}
+
+.team-more-btn {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--slate);
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.team-more-btn .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.team-more-btn:hover,
+.team-more-btn[aria-expanded='true'] {
+  background: var(--tint);
+  color: var(--teal);
+}
+
+.team-more-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.team-more-menu {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  z-index: 20;
+  min-width: 11rem;
+  padding: 0.375rem;
+  border-radius: 0.75rem;
+  background: var(--white);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 14px 32px -14px rgb(22 64 59 / 0.35);
+  animation: team-menu-in 120ms ease-out;
+}
+
+@keyframes team-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .team-more-menu {
+    animation: none;
+  }
+}
+
+.team-more-item {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.375rem 0.625rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--teal);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.team-more-item .icon {
+  width: 1.0625rem;
+  height: 1.0625rem;
+  color: var(--slate);
+}
+
+.team-more-item:hover,
+.team-more-item:focus-visible {
+  background: var(--tint);
+  outline: none;
+}
+
+.team-more-item.is-danger {
+  color: var(--terracotta-ink);
+}
+
+.team-more-item.is-danger .icon {
+  color: var(--terracotta-ink);
+}
+
+.team-more-confirm {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.5rem 0.625rem 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--teal);
+}
+
+.team-more-confirm div {
+  display: flex;
+  gap: 0.25rem;
+  margin-left: -0.625rem;
+}
+
+/* Profile photo: round, with initials when there is no picture */
+.team-ucard-photo.org-avatar {
+  grid-column: 1;
+  grid-row: 1 / span 4;
+  align-self: start;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 50%;
+  font-size: 1.375rem;
+}
+
+.team-ucard h3 {
+  margin: 0.125rem 0 0.375rem;
+  padding-right: 2.25rem; /* room for the menu button */
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--teal);
+  overflow-wrap: anywhere;
+}
+
+/* Role and Active / Inactive side by side under the name */
+.team-ucard-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.team-ucard-role {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.375rem;
+  max-width: 100%;
+  padding: 0.125rem 0.5625rem;
+  border-radius: 999px;
+  background: var(--mint-soft);
+  color: var(--teal);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.team-ucard-role .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--jade-strong);
+}
+
+.team-ucard-info {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.75rem 0 0;
+}
+
+.team-ucard-info div {
+  display: grid;
+  grid-template-columns: 3.75rem minmax(0, 1fr);
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.team-ucard-info dt {
+  color: var(--slate);
+}
+
+.team-ucard-info dd {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--teal);
+  text-overflow: ellipsis;
+  white-space: nowrap; /* long emails end in "…" instead of breaking mid-word */
+}
+
+.team-ucard-info a {
+  color: var(--teal);
+  text-decoration: none;
+}
+
+.team-ucard-info a:hover {
+  color: var(--jade-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.team-ucard-meta {
+  margin: 0.375rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--slate);
+}
+
+.team-ucard > .notice {
+  grid-column: 1 / -1;
+  margin: 0.75rem 0 0;
+}
+
+/* ---------- Skeletons (shape only; colours and sweep come from .skeleton) ---------- */
+.team-sk-card {
+  row-gap: 0.5rem;
+}
+
+.team-sk-card .skeleton {
+  grid-column: 2;
+}
+
+.team-sk-card .team-sk-photo {
+  grid-column: 1;
+  grid-row: 1 / span 4;
+}
+
+.team-sk-chips {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.team-sk-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem 1rem;
+  max-width: 52rem;
+}
+
+.team-sk-field {
+  display: grid;
+  gap: 0.5rem;
+}
+
+@media (max-width: 600px) {
+  .team-sk-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Create / edit pages ---------- */
+.team-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  justify-self: start;
+  min-height: 2.25rem;
+  color: var(--jade-strong);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.team-back:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.team-back-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  transform: scaleX(-1);
+}
+
+.team-editor {
+  display: grid;
+  max-width: 66rem; /* forms stay a comfortable width on the wide page */
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.team-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1rem;
+}
+
+.team-editor-preview {
+  position: sticky;
+  top: 5.5rem;
+}
+
+.team-editor-preview-label {
+  margin: 0 0 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--slate);
+}
+
+.team-danger {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.team-danger > div {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.team-danger strong {
+  color: var(--teal);
+}
+
+.team-danger span {
+  font-size: 0.875rem;
+  color: var(--slate);
+}
+
+/* ---------- Smaller screens ---------- */
+@media (max-width: 1100px) {
+  .team-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .team-editor-preview {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .team-lrow {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .team-lrow-body {
+    grid-column: 2 / -1;
+  }
+
+  /* Rows stack here, so column headings would not line up */
+  .team-lcols {
+    display: none;
+  }
+
+  .team-lrows {
+    border-top: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 600px) {
+.team-search {
+    width: 100%;
+  }
+
+  .team-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .team-link-btn {
+    min-height: 44px;
+  }
+
+  .team-lrow {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 0.75rem 0.5rem;
+  }
+
+  .team-lrow-body {
+    grid-column: 1 / -1;
+  }
+
+  .team-lrow-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    margin-left: -0.625rem;
+  }
+
+  .team-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .team-more-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .team-more-item {
+    min-height: 44px;
+  }
+
+  /* Access matrix becomes one block per menu with labelled toggles */
+  .team-matrix-wrap {
+    overflow: visible;
+  }
+
+  .team-matrix thead {
+    display: none;
+  }
+
+  .team-matrix,
+  .team-matrix tbody,
+  .team-matrix tr,
+  .team-matrix th,
+  .team-matrix td {
+    display: block;
+    width: auto;
+  }
+
+  .team-matrix tbody tr:not(.team-matrix-group) {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 0.5rem 0 0.375rem;
+  }
+
+  .team-matrix tbody th[scope='row'] {
+    grid-column: 1 / -1;
+    padding: 0.25rem 0.25rem 0.375rem;
+  }
+
+  .team-matrix-cell {
+    gap: 0.125rem;
+    min-height: 3rem;
+  }
+
+  .team-matrix-cap {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--slate);
+  }
+
+  .team-matrix td.team-matrix-na {
+    display: grid;
+    place-items: center;
+  }
+
+  .team-access-name {
+    max-width: none;
+  }
+
+  .team-row-actions .btn {
+    flex: 1;
+  }
+}

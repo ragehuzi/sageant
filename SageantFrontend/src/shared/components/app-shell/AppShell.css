@@ -1,0 +1,844 @@
+/* ---------- Signed-in frame: sidebar | top bar + content ---------- */
+.shell {
+  display: grid;
+  grid-template-columns: 16.5rem minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--white); /* signed-in app: plain white page, sections divided by lines */
+}
+
+/* The page behind the app is white too, so nothing cream shows past the content */
+body:has(.shell) {
+  background: var(--white);
+}
+
+.shell-scrim,
+.shell-icon-btn.shell-close,
+.shell-icon-btn.shell-menu-btn,
+.shell-logo.shell-topbar-logo {
+  display: none;
+}
+
+.shell-sidebar:focus {
+  outline: none;
+}
+
+/* ---------- Sidebar: one calm deep-teal surface ----------
+   The frame is classic and quiet: dark menu on the left, white work area with a
+   white top bar. Brand colour shows in small precise places (active item, icons). */
+.shell-sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 0 0.875rem 1.25rem;
+  background: linear-gradient(180deg, var(--teal) 0%, color-mix(in srgb, var(--teal) 92%, black) 100%);
+  color: var(--on-dark);
+}
+
+.shell-logo--dark {
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.25rem 0.375rem 0.25rem 0.125rem;
+  color: var(--white);
+  text-decoration: none;
+}
+
+.shell-logo.shell-logo--dark img {
+  height: 2.125rem;
+  width: 2.125rem;
+  border-radius: 0.625rem;
+}
+
+.shell-wordmark {
+  font-size: 1.1875rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--white);
+}
+
+.shell-logo--dark:focus-visible {
+  outline: 2px solid var(--mint-soft);
+  outline-offset: 2px;
+}
+
+/* Same height as the top bar, so the logo lines up with the breadcrumb */
+.shell-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 4rem;
+  padding-inline: 0.375rem;
+}
+
+.shell-logo {
+  display: inline-flex;
+  border-radius: 0.5rem;
+}
+
+.shell-logo img {
+  display: block;
+  height: 2.5rem;
+  width: auto;
+}
+
+.shell-nav {
+  display: grid;
+  gap: 0.125rem;
+  margin-top: 1rem;
+}
+
+.shell-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.625rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.625rem;
+  color: color-mix(in srgb, var(--white) 72%, var(--teal));
+  text-decoration: none;
+  font-size: 0.9375rem;
+  font-weight: 550;
+  transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.shell-link .icon {
+  color: color-mix(in srgb, var(--white) 55%, var(--teal));
+  transition: color 0.15s var(--ease);
+}
+
+a.shell-link:hover {
+  background: rgb(255 255 255 / 0.06);
+  color: var(--white);
+}
+
+a.shell-link:hover .icon {
+  color: var(--white);
+}
+
+a.shell-link:focus-visible {
+  outline: 2px solid var(--mint-soft);
+  outline-offset: 1px;
+}
+
+/* Open page: a soft light highlight, white text, mint icon */
+.shell-link.is-active {
+  background: rgb(255 255 255 / 0.1);
+  color: var(--white);
+  font-weight: 650;
+}
+
+.shell-link.is-active .icon {
+  color: var(--mint-soft);
+}
+
+.shell-link.is-soon {
+  color: color-mix(in srgb, var(--white) 48%, var(--teal));
+  cursor: default;
+}
+
+.shell-link.is-soon .icon {
+  color: color-mix(in srgb, var(--white) 38%, var(--teal));
+}
+
+.shell-soon {
+  margin-left: auto;
+  padding: 0.0625rem 0.4375rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.07);
+  color: color-mix(in srgb, var(--white) 62%, var(--teal));
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.shell-sidebar-note {
+  margin: auto 0 0;
+  padding: 0.875rem 0.75rem 0;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: color-mix(in srgb, var(--white) 55%, var(--teal));
+}
+
+/* Close button inside the dark drawer (phones) */
+.shell-sidebar .shell-icon-btn {
+  color: var(--on-dark);
+}
+
+.shell-sidebar .shell-icon-btn:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+
+/* ---------- Top bar: white, with a thin line ---------- */
+.shell-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.shell-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 4rem;
+  padding: 0.5rem clamp(1.25rem, 3.5vw, 3rem);
+  /* White with a soft mint wash from the menu side, so the bar reads as its own layer */
+  background: linear-gradient(
+    100deg,
+    var(--mint-soft) 0%,
+    color-mix(in srgb, var(--mint-soft) 60%, var(--white)) 45%,
+    color-mix(in srgb, var(--mint-soft) 28%, var(--white)) 100%
+  );
+  border-bottom: 1px solid color-mix(in srgb, var(--sage) 60%, var(--white));
+}
+.shell-crumb {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--slate);
+}
+
+.shell-crumb span,
+.shell-crumb strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell-crumb strong {
+  color: var(--teal);
+  font-weight: 650;
+}
+
+.shell-crumb-sep {
+  width: 1rem;
+  height: 1rem;
+  transform: rotate(-90deg);
+  color: color-mix(in srgb, var(--slate) 60%, var(--cream));
+}
+
+.shell-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.shell-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: var(--teal);
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease);
+}
+
+.shell-icon-btn:hover,
+.shell-icon-btn[aria-expanded='true'] {
+  background: var(--tint);
+}
+
+.shell-org-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 44px;
+  max-width: 16rem;
+  padding: 0.25rem 0.625rem 0.25rem 0.25rem;
+  border: 0;
+  border-radius: 0.875rem;
+  background: var(--white);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--teal);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: box-shadow 0.2s var(--ease);
+}
+
+.shell-org-btn:hover,
+.shell-org-btn[aria-expanded='true'] {
+  box-shadow: inset 0 0 0 1px var(--sage);
+}
+
+.shell-org-btn-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell-chevron {
+  width: 1rem;
+  height: 1rem;
+  color: var(--slate);
+  transition: transform 0.2s var(--ease);
+}
+
+.shell-org-btn[aria-expanded='true'] .shell-chevron {
+  transform: rotate(180deg);
+}
+
+/* ---------- Popovers (notifications, organisation menu) ---------- */
+.shell-pop-wrap {
+  position: relative;
+}
+
+.shell-pop {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 50;
+  width: 18rem;
+  padding: 0.5rem;
+  border-radius: 1rem;
+  background: var(--white);
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 4px rgb(22 64 59 / 0.05), 0 20px 44px -16px rgb(22 64 59 / 0.3);
+}
+
+.shell-pop--notes {
+  width: 20rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shell-pop {
+    animation: pop-in 0.18s var(--ease);
+    transform-origin: top right;
+  }
+
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.98);
+    }
+  }
+}
+
+.shell-pop-head {
+  padding: 0.5rem 0.625rem 0.625rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--teal);
+}
+
+.shell-notes-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 1.5rem 1rem 1.25rem;
+  text-align: center;
+}
+
+.shell-notes-empty strong {
+  font-weight: 650;
+  color: var(--teal);
+}
+
+.shell-notes-empty span:last-child {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--slate);
+}
+
+.shell-notes-mark {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-bottom: 0.5rem;
+  border-radius: 50%;
+  background: var(--mint-soft);
+  color: var(--jade-strong);
+}
+
+.shell-menu-org {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.625rem 0.875rem;
+  margin-bottom: 0.375rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.shell-menu-org-text {
+  display: grid;
+  min-width: 0;
+}
+
+.shell-menu-org-text strong,
+.shell-menu-org-text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell-menu-org-text strong {
+  font-weight: 700;
+  color: var(--teal);
+}
+
+.shell-menu-org-text span {
+  font-size: 0.8125rem;
+  color: var(--slate);
+}
+
+.shell-menu-org-text .shell-menu-person {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--teal);
+}
+
+/* Role label, e.g. "Owner" or "Sales staff" */
+.shell-menu-org-text .shell-role-badge {
+  justify-self: start;
+  max-width: 100%;
+  margin-top: 0.375rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: var(--mint-soft);
+  color: var(--jade-strong);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+/* Small heading over a group of menu items */
+.shell-menu-group {
+  margin: 0.5rem 0 0.125rem;
+  padding: 0 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 650;
+  color: var(--slate);
+}
+
+/* ---------- No access (role doesn't include this page) ---------- */
+.shell-noaccess {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: clamp(2.25rem, 5vw, 3.5rem) 1.5rem;
+  border-block: 1px solid var(--line);
+  text-align: center;
+}
+
+.shell-noaccess-mark {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-bottom: 0.75rem;
+  border-radius: 1rem;
+  background: var(--cream);
+  color: var(--teal);
+}
+
+.shell-noaccess-mark .icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.shell-noaccess h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--teal);
+}
+
+.shell-noaccess p {
+  max-width: 34ch;
+  margin: 0 0 1rem;
+  color: var(--slate);
+}
+
+.shell-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.625rem;
+  border: 0;
+  border-radius: 0.625rem;
+  background: transparent;
+  color: var(--teal);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.shell-menu-item .icon {
+  color: var(--slate);
+}
+
+.shell-menu-item:hover,
+.shell-menu-item:focus-visible {
+  background: var(--tint);
+  outline: none;
+}
+
+.shell-menu-item.is-current {
+  background: var(--mint-soft);
+}
+
+.shell-menu-item.is-current .icon {
+  color: var(--jade-strong);
+}
+
+.shell-menu-sep {
+  height: 1px;
+  margin: 0.375rem 0.25rem;
+  background: var(--line);
+}
+
+/* ---------- Tab bar: a quiet cream strip under the top bar, with browser-style tabs ---------- */
+.shell-tabbar {
+  position: sticky;
+  top: 4rem;
+  z-index: 19;
+  padding: 0.5rem clamp(1.25rem, 3.5vw, 3rem) 0;
+  /* One step greener than the top bar, fading the same way; the open tab is white */
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--sage) 35%, var(--mint-soft)) 0%,
+    color-mix(in srgb, var(--sage) 12%, var(--mint-soft)) 50%,
+    color-mix(in srgb, var(--mint-soft) 70%, var(--white)) 100%
+  );
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--sage) 60%, var(--white));
+}
+
+.shell-tabbar-inner {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.25rem;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding-inline: 0.75rem; /* room for the open tab's curved feet */
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.shell-tabbar-inner::-webkit-scrollbar {
+  display: none;
+}
+
+.shell-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  border-radius: 0.75rem 0.75rem 0 0;
+  color: var(--slate);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.shell-tab .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.shell-tab:hover:not(.is-current) {
+  background: color-mix(in srgb, var(--white) 55%, transparent);
+  color: var(--teal);
+}
+
+/* The open tab is white and runs into the white page below it */
+.shell-tab.is-current {
+  z-index: 1;
+  background: var(--white);
+  color: var(--teal);
+  font-weight: 700;
+  box-shadow: 0 -1px 0 var(--line), -1px 0 0 var(--line), 1px 0 0 var(--line), 0 1px 0 var(--white);
+}
+
+.shell-tab.is-current .icon {
+  color: var(--jade-strong);
+}
+
+/* Curved feet at the bottom corners of the open tab */
+.shell-tab.is-current::before,
+.shell-tab.is-current::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  pointer-events: none;
+}
+
+.shell-tab.is-current::before {
+  left: -0.75rem;
+  background: radial-gradient(circle at 0 0, transparent 0.7rem, var(--line) 0.7rem, var(--white) 0.76rem);
+}
+
+.shell-tab.is-current::after {
+  right: -0.75rem;
+  background: radial-gradient(circle at 100% 0, transparent 0.7rem, var(--line) 0.7rem, var(--white) 0.76rem);
+}
+
+.shell-tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
+}
+.shell-main {
+  flex: 1;
+  min-width: 0;
+  padding: 1.5rem clamp(1.25rem, 3vw, 2.5rem) 3rem;
+}
+
+/* ---------- Loading motion ---------- */
+/* Thin bar along the bottom of the top bar while a page or data loads (instead of a spinner).
+   A light segment glides across; it fades in only after a short delay (see ProgressBar). */
+.shell-progress {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 3px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s var(--ease);
+}
+
+.shell-progress.is-on {
+  opacity: 1;
+}
+
+.shell-progress span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--jade) 30%, var(--jade-strong) 70%, transparent);
+  transform: translateX(-100%);
+}
+
+.shell-progress.is-on span {
+  animation: shell-progress-run 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes shell-progress-run {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+
+/* Each page fades in softly when it opens (opacity + a 4px lift, nothing else moves) */
+.shell-page-enter {
+  animation: shell-page-in 0.22s var(--ease) both;
+}
+
+@keyframes shell-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell-page-enter,
+  .shell-progress.is-on span {
+    animation: none;
+  }
+
+  .shell-progress.is-on span {
+    width: 100%;
+    transform: none;
+    opacity: 0.6;
+  }
+}
+
+/* Page skeleton (while a page's code downloads on a direct visit) */
+.shell-page-sk {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+/* Wide work area, as in business apps (lists use the width; forms limit themselves) */
+.shell-page {
+  max-width: 76rem;
+  margin: 0 auto;
+}
+
+.shell-page-head {
+  margin-bottom: 1.25rem;
+}
+
+.shell-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.shell-page-head h1 {
+  margin: 0;
+  font-size: clamp(1.375rem, 1.8vw, 1.625rem); /* compact, like business apps */
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--teal);
+}
+
+.shell-page-head p {
+  margin: 0.25rem 0 0;
+  font-size: 0.9375rem;
+  max-width: 40rem;
+  color: var(--slate);
+  line-height: 1.5;
+}
+
+/* ---------- Phones and small tablets: sidebar becomes a drawer ---------- */
+@media (max-width: 900px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shell-icon-btn.shell-menu-btn,
+  .shell-icon-btn.shell-close {
+    display: inline-grid;
+  }
+
+  .shell-logo.shell-topbar-logo {
+    display: inline-flex;
+  }
+
+  .shell-topbar-logo img {
+    height: 2.25rem;
+  }
+
+  .shell-crumb {
+    display: none;
+  }
+
+  .shell-topbar {
+    gap: 0.25rem;
+    min-height: 3.5rem;
+    padding: 0.25rem var(--gutter);
+    padding-left: max(0.5rem, env(safe-area-inset-left));
+    padding-right: max(var(--gutter), env(safe-area-inset-right));
+  }
+
+  .shell-org-btn {
+    padding-right: 0.25rem;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .shell-org-btn-name,
+  .shell-org-btn .shell-chevron {
+    display: none;
+  }
+
+  .shell-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: rgb(22 64 59 / 0.35);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s var(--ease);
+  }
+
+  .shell-scrim.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .shell-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 40;
+    width: min(18rem, 86vw);
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+    padding-left: max(1rem, env(safe-area-inset-left));
+    box-shadow: 0 0 40px -10px rgb(22 64 59 / 0.35);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.3s var(--ease), visibility 0s linear 0.3s;
+  }
+
+  .shell-sidebar.is-open {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.3s var(--ease);
+  }
+
+  .shell-tabbar {
+    top: 3.5rem;
+    padding: 0.375rem var(--gutter) 0;
+  }
+
+  /* Tabs keep their natural width; the strip scrolls sideways if they don't fit */
+  .shell-tab {
+    flex: 1 0 auto;
+    justify-content: center;
+    min-width: max-content;
+    min-height: 44px;
+    padding: 0.5rem 0.875rem;
+  }
+
+  .shell-tab .icon {
+    display: none;
+  }
+
+  .shell-main {
+    padding: 1.5rem var(--gutter) 3rem;
+    padding-left: max(var(--gutter), env(safe-area-inset-left));
+    padding-right: max(var(--gutter), env(safe-area-inset-right));
+  }
+
+  .shell-pop {
+    position: fixed;
+    top: 3.75rem;
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+    max-height: calc(100dvh - 4.75rem);
+    overflow-y: auto;
+  }
+
+  .shell-pop--notes {
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell-sidebar,
+  .shell-sidebar.is-open,
+  .shell-scrim {
+    transition: none;
+  }
+}

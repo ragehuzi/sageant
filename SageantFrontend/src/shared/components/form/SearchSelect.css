@@ -1,0 +1,276 @@
+.sselect {
+  position: relative;
+}
+
+.sselect-trigger {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.5rem 2.5rem 0.5rem 0.875rem;
+  border: 1.5px solid color-mix(in srgb, var(--slate) 35%, var(--white));
+  border-radius: 0.75rem;
+  background: var(--white);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+
+/* Chevron, same as the plain .select */
+.sselect-trigger::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 1rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 2px solid var(--slate);
+  border-bottom: 2px solid var(--slate);
+  transform: translateY(-70%) rotate(45deg);
+  transition: transform 0.2s var(--ease);
+}
+
+.sselect.is-open .sselect-trigger::after {
+  transform: translateY(-25%) rotate(-135deg);
+}
+
+.sselect-trigger:focus-visible,
+.sselect.is-open .sselect-trigger {
+  outline: none;
+  border-color: var(--jade-strong);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--jade) 30%, transparent);
+}
+
+.sselect-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sselect-value.is-empty {
+  color: color-mix(in srgb, var(--slate) 75%, var(--white));
+}
+
+.sselect-trigger:disabled {
+  cursor: not-allowed;
+  background: var(--cream);
+}
+
+.sselect-hint {
+  flex: none;
+  font-size: 0.8125rem;
+  color: var(--slate);
+  font-variant-numeric: tabular-nums;
+}
+
+.sselect-panel {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  overflow: hidden;
+  border-radius: 0.875rem;
+  background: var(--white);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 16px 40px -16px rgb(22 64 59 / 0.35);
+  animation: sselect-in 140ms ease-out;
+}
+
+@keyframes sselect-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sselect-panel {
+    animation: none;
+  }
+}
+
+.sselect-search {
+  position: relative;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.sselect-search .icon {
+  position: absolute;
+  top: 50%;
+  left: 1.125rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--slate);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* Extra specificity: inside a .field the general input styles would otherwise win */
+.sselect .sselect-search input[type='text'] {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.375rem 0.75rem 0.375rem 2.25rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--cream);
+  box-shadow: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+}
+
+.sselect .sselect-search input[type='text']:focus-visible {
+  outline: none;
+  border: 0;
+  background: var(--white);
+  box-shadow: inset 0 0 0 1.5px var(--jade-strong);
+}
+
+.sselect-list {
+  max-height: var(--sselect-max, 16rem);
+  margin: 0;
+  padding: 0.375rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--sage) 80%, var(--teal)) transparent;
+}
+
+.sselect-list::-webkit-scrollbar {
+  width: 8px;
+}
+
+.sselect-list::-webkit-scrollbar-thumb {
+  border: 2px solid var(--white);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sage) 80%, var(--teal));
+}
+
+.sselect-list::-webkit-scrollbar-button {
+  display: none;
+}
+
+/* Opens upwards when there isn't room below */
+.sselect.opens-up .sselect-panel {
+  top: auto;
+  bottom: calc(100% + 0.375rem);
+}
+
+.sselect-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.5rem;
+  color: var(--teal);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.sselect-option.is-active {
+  background: var(--tint);
+}
+
+.sselect-option[aria-selected='true'] {
+  font-weight: 650;
+}
+
+.sselect-option-label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sselect-check {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--jade-strong);
+}
+
+/* Multi-select: a checkbox per row and a footer with "Done" */
+.sselect-box {
+  flex: none;
+  position: relative;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 1.5px solid color-mix(in srgb, var(--slate) 55%, var(--white));
+  border-radius: 0.3125rem;
+  background: var(--white);
+}
+
+.sselect-option[aria-selected='true'] .sselect-box {
+  border-color: var(--jade-strong);
+  background: var(--jade-strong);
+}
+
+.sselect-option[aria-selected='true'] .sselect-box::after {
+  content: '';
+  position: absolute;
+  top: 0.1rem;
+  left: 0.3125rem;
+  width: 0.3125rem;
+  height: 0.5625rem;
+  border-right: 2px solid var(--white);
+  border-bottom: 2px solid var(--white);
+  transform: rotate(45deg);
+}
+
+.sselect-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+  color: var(--slate);
+}
+
+.sselect-done {
+  min-height: 2.25rem;
+  padding: 0 0.875rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--jade-strong);
+  color: var(--white);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.sselect-done:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.sselect-empty {
+  margin: 0;
+  padding: 1rem;
+  font-size: 0.9375rem;
+  color: var(--slate);
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .sselect .sselect-search input[type='text'] {
+    font-size: 16px; /* stops iOS zooming in */
+    min-height: 44px;
+  }
+
+  .sselect-option {
+    min-height: 44px;
+  }
+}

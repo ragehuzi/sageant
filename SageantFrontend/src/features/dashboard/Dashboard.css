@@ -1,0 +1,142 @@
+/* ---------- Empty state (on the page, divided by lines, no box) ---------- */
+.dash-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: clamp(2.25rem, 5vw, 3.5rem) 1.5rem;
+  border-block: 1px solid var(--line);
+  text-align: center;
+}
+
+.dash-empty-mark {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-bottom: 0.75rem;
+  border-radius: 1rem;
+  background: var(--mint-soft);
+  color: var(--jade-strong);
+}
+
+.dash-empty-mark .icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.dash-empty h2,
+.dash-start h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--teal);
+}
+
+.dash-empty p {
+  margin: 0;
+  max-width: 32rem;
+  color: var(--slate);
+  line-height: 1.55;
+}
+
+/* ---------- Getting started ---------- */
+.dash-start {
+  margin-top: 2.5rem;
+}
+
+.dash-start ol {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.dash-start li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+
+.dash-step-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--teal);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.dash-step-mark .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.dash-step--done .dash-step-mark {
+  background: var(--jade-strong);
+  color: var(--white);
+}
+
+.dash-step--later .dash-step-mark {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  color: var(--slate);
+}
+
+.dash-step-text {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.dash-step-text strong {
+  font-weight: 650;
+  color: var(--teal);
+}
+
+.dash-step-text span {
+  font-size: 0.875rem;
+  color: var(--slate);
+}
+
+.dash-step--done .dash-step-text strong {
+  color: var(--slate);
+}
+
+.dash-step-action {
+  flex: none;
+}
+
+.dash-badge {
+  flex: none;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brass) 18%, var(--white));
+  color: var(--brass-ink);
+  font-size: 0.75rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .dash-start li {
+    flex-wrap: wrap;
+  }
+
+  .dash-step-text {
+    flex-basis: calc(100% - 3rem);
+  }
+
+  .dash-step-action,
+  .dash-badge {
+    margin-left: 3rem;
+  }
+}

@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Text;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
+using Azure.Storage.Sas;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -142,6 +143,7 @@ namespace SageantWebApi.Controllers
                 org.OrgId,
                 org.Name,
                 org.LogoStorageKey,
+                logoUrl = LogoUrl(org.LogoStorageKey),
                 org.Currency,
                 org.Timezone,
                 token,
@@ -171,9 +173,171 @@ namespace SageantWebApi.Controllers
                 org.OrgId,
                 org.Name,
                 org.LogoStorageKey,
+                logoUrl = LogoUrl(org.LogoStorageKey),
                 org.Currency,
                 org.Timezone
             });
+        }
+
+        // PATCH api/sageant/organisation/{id}
+        // header: Authorization: Bearer <token>
+        // form-data: send only the fields to change: name, email, password, currentPassword,
+        // website, removeWebsite, logo (file), removeLogo, timezone, currency
+        [Authorize]
+        [HttpPatch("{id:long}")]
+        public async Task<IActionResult> Update(long id, [FromForm] UpdateOrganisationRequest req)
+        {
+            // only the owner of the token can change this org
+            if (!long.TryParse(User.FindFirstValue("org_id"), out var tokenOrgId))
+                return Unauthorized();
+            if (tokenOrgId != id)
+                return Forbid();
+
+            var org = await _db.Organisations.FirstOrDefaultAsync(o => o.OrgId == id);
+            if (org is null)
+                return NotFound(new { message = "Organisation not found." });
+
+            var removeWebsite = req.RemoveWebsite == true;
+            var removeLogo = req.RemoveLogo == true;
+
+            // nothing sent means nothing to do
+            if (req.Name is null && req.Email is null && req.Password is null && req.Website is null
+                && req.Logo is null && req.Timezone is null && req.Currency is null && !removeWebsite && !removeLogo)
+                return BadRequest(new { message = "Nothing to update." });
+
+            if (req.Website is not null && removeWebsite)
+                return BadRequest(new { message = "Send website or removeWebsite, not both." });
+            if (req.Logo is not null && removeLogo)
+                return BadRequest(new { message = "Send logo or removeLogo, not both." });
+
+            if (req.Name is not null && string.IsNullOrWhiteSpace(req.Name))
+                return BadRequest(new { message = "Name cannot be empty." });
+
+            // timezone must be a real one, like Asia/Karachi
+            if (req.Timezone is not null && !TimeZoneInfo.TryFindSystemTimeZoneById(req.Timezone.Trim(), out _))
+                return BadRequest(new { message = "Timezone is not valid. Example: Asia/Karachi." });
+
+            // check the new logo before anything is changed
+            var logoExt = "";
+            if (req.Logo is not null)
+            {
+                logoExt = Path.GetExtension(req.Logo.FileName).ToLower();
+                if (!LogoTypes.TryGetValue(logoExt, out var type) || req.Logo.ContentType != type)
+                    return BadRequest(new { message = "Logo must be a png, jpg or webp image." });
+                if (req.Logo.Length == 0 || req.Logo.Length > MaxLogoBytes)
+                    return BadRequest(new { message = "Logo must be between 1 byte and 2 MB." });
+            }
+
+            // email or password change needs the current password too
+            if (req.Email is not null || req.Password is not null)
+            {
+                if (string.IsNullOrEmpty(req.CurrentPassword)
+                    || !BCrypt.Net.BCrypt.Verify(req.CurrentPassword, org.PasswordHash))
+                    return BadRequest(new { message = "Current password is missing or wrong." });
+            }
+
+            string? newEmail = null;
+            if (req.Email is not null)
+            {
+                newEmail = req.Email.Trim().ToLower();
+                if (await _db.Organisations.AnyAsync(o => o.OrgId != id && o.Email.ToLower() == newEmail))
+                    return Conflict(new { message = "Email already registered." });
+            }
+
+            var container = new BlobContainerClient(
+                _config["ImageStorage:ConnectionString"], _config["ImageStorage:Container"]);
+
+            // upload the new logo first; a new name each time so the old file is not overwritten
+            string? newLogoKey = null;
+            if (req.Logo is not null)
+            {
+                try
+                {
+                    newLogoKey = $"organisations/{id}/logo-{Guid.NewGuid():N}{logoExt}";
+                    await using var stream = req.Logo.OpenReadStream();
+                    await container.GetBlobClient(newLogoKey).UploadAsync(stream, new BlobUploadOptions
+                    {
+                        HttpHeaders = new BlobHttpHeaders { ContentType = req.Logo.ContentType }
+                    });
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Logo upload failed for org {OrgId}", id);
+                    return StatusCode(StatusCodes.Status502BadGateway,
+                        new { message = "Logo upload failed. Nothing was changed." });
+                }
+            }
+
+            // apply only the fields that were sent
+            var oldLogoKey = org.LogoStorageKey;
+            if (req.Name is not null) org.Name = req.Name.Trim();
+            if (newEmail is not null) org.Email = newEmail;
+            if (req.Password is not null) org.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.Password);
+            if (req.Website is not null) org.Website = req.Website.Trim();
+            if (removeWebsite) org.Website = null;
+            if (newLogoKey is not null) org.LogoStorageKey = newLogoKey;
+            if (removeLogo) org.LogoStorageKey = null;
+            if (req.Timezone is not null) org.Timezone = req.Timezone.Trim();
+            if (req.Currency is not null) org.Currency = req.Currency.ToUpper();
+            org.UpdatedAt = DateTime.UtcNow;
+
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                // save failed, so remove the logo we just uploaded
+                if (newLogoKey is not null)
+                    await container.GetBlobClient(newLogoKey).DeleteIfExistsAsync();
+                return Conflict(new { message = "Email already registered." });
+            }
+
+            // delete the old logo file only after the save worked
+            if ((newLogoKey is not null || removeLogo) && oldLogoKey is not null)
+            {
+                try
+                {
+                    await container.GetBlobClient(oldLogoKey).DeleteIfExistsAsync();
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Old logo delete failed for org {OrgId}: {Key}", id, oldLogoKey);
+                }
+            }
+
+            return Ok(new
+            {
+                org.OrgId,
+                org.Name,
+                org.Email,
+                org.Website,
+                org.LogoStorageKey,
+                logoUrl = LogoUrl(org.LogoStorageKey),
+                org.Currency,
+                org.Timezone
+            });
+        }
+
+        // makes a read-only logo link that stops working after 24 hours
+        private string? LogoUrl(string? key)
+        {
+            if (string.IsNullOrEmpty(key))
+                return null;
+
+            try
+            {
+                var blob = new BlobContainerClient(
+                    _config["ImageStorage:ConnectionString"], _config["ImageStorage:Container"]).GetBlobClient(key);
+                if (!blob.CanGenerateSasUri)
+                    return null;
+                return blob.GenerateSasUri(BlobSasPermissions.Read, DateTimeOffset.UtcNow.AddHours(24)).ToString();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Logo link failed for key {Key}", key);
+                return null;
+            }
         }
 
         // makes a signed token that holds the org id and name
@@ -204,6 +368,18 @@ namespace SageantWebApi.Controllers
         [Required, MaxLength(150)] string Name,
         [Url, MaxLength(255)] string? Website,
         IFormFile? Logo);
+
+    public record UpdateOrganisationRequest(
+        [MaxLength(150)] string? Name,
+        [EmailAddress, MaxLength(150)] string? Email,
+        [MinLength(8), MaxLength(100)] string? Password,
+        [MaxLength(100)] string? CurrentPassword,
+        [Url, MaxLength(255)] string? Website,
+        bool? RemoveWebsite,
+        IFormFile? Logo,
+        bool? RemoveLogo,
+        [MaxLength(50)] string? Timezone,
+        [RegularExpression("^[A-Za-z]{3}$", ErrorMessage = "Currency must be 3 letters, like PKR.")] string? Currency);
 
     public record VerifyRequest(
         [Required, EmailAddress, MaxLength(255)] string Email,

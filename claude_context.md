@@ -1,121 +1,202 @@
-# Sageant: full context handoff for Claude Code
+# Sageant: context for Claude Code
 
-Paste this whole file as your first message in Claude Code (opened on the repo root `D:\sageant`), then save the stable parts into `CLAUDE.md`. It covers everything decided and built in the earlier chat, 15 to 20 November 2026. It contains no passwords or keys. Never ask for them, never print them, and never commit them.
+Last updated: 29 Nov 2026. No passwords or keys in this file. Never ask for them, print them or commit them.
+
+## 0. Index
+How to use: read only this index, then read the section you need with `Read offset=<line> limit=<n>` or `grep -n "^## 6" claude_context.md`. Line numbers are re-checked on every update.
+
+| # | Section | Line | Read this when |
+|---|---|---|---|
+| 1 | Who I am and how to work with me | L27 | always, first session |
+| 2 | The product | L44 | product, agents, scope questions |
+| 3 | Azure setup | L63 | Azure, Postgres server, firewall, costs |
+| 4 | Repository and deployment | L80 | folders, GitHub Actions, Docker |
+| 5 | Configuration and secrets | L88 | .env, App settings, Jwt keys, DB roles |
+| 6 | Code state (API) | L98 | packages, Program.cs, scaffold |
+| 7 | Organisation endpoints (signup, login, me) | L116 | auth, JWT, signup, logo upload |
+| 7a | Users, roles, permissions endpoints | L139 | users/roles/permissions CRUD |
+| 8 | Database | L163 | tables, indexes, schema files |
+| 9 | API conventions and decisions | L173 | how to write new endpoints |
+| 10 | Open items | L183 | what is left to do |
+| 11 | Session log | L196 | what changed and when |
+
+Other rule files: `SageantWebApi/CLAUDE.md` (API working rules), `SageantFrontend/CLAUDE.md` (frontend rules).
+
+---
 
 ## 1. Who I am and how to work with me
 
-- I am Huzaifa Farooqui, a student at FAST NUCES Karachi (Computer Science, Fall 2026). We are three people on the FYP: Taha Akhtar, Saaim Zeeshan, Huzaifa Farooqui.
-- Taha owns the Supervisor/Order Agent, Shopify and the dashboard shell. Saaim owns the Customer/CRM Agent, Notification Agent and WhatsApp. Huzaifa owns the Inventory Agent, stock, demo data and tests.
-- Style I want: direct, plain language, short sentences. Simplest option that works. I am a student with limited weeks, so say what to cut first.
-- Answer only what I ask. Do not add "next steps" unless I ask for them. Do not repeat things I already did.
-- When I do ask for a plan: give tasks with an owner, how, and a "done when" test.
-- Do not invent numbers or API behaviour. If unsure, say so and tell me which official doc to check.
-- I often paste screenshots and error text. Read the exact error before guessing.
-- Before changing anything, read the relevant files. Keep changes small. Build to verify (`dotnet build SageantWebApi`). Ask before any destructive step (dropping tables, deleting Azure resources, force-pushing).
+- Huzaifa Farooqui, CS student at FAST NUCES Karachi, FYP Fall 2026. Team: Taha Akhtar, Saaim Zeeshan, Huzaifa Farooqui.
+- Taha: Supervisor/Order Agent, Shopify, dashboard shell. Saaim: CRM Agent, Notification Agent, WhatsApp. Huzaifa: Inventory Agent, stock, demo data, tests.
+- Style: direct, plain language, short sentences. Simplest option that works. Say what to cut first.
+- Answer only what I ask. No "next steps" unless asked. Do not repeat what I already did.
+- Plans: tasks with owner, how, and a "done when" test.
+- Do not invent numbers or API behaviour. If unsure, say so and name the official doc.
+- Read the exact error text or screenshot before guessing.
+- Read the relevant files before changing anything. Keep changes small. Build with `dotnet build SageantWebApi`.
+- Ask before any destructive step (drop tables, delete Azure resources, force-push).
+- **Ask questions interactively**: use selectable options (with a recommended one first) plus a free-text "Other".
+- **Do not run tests unless I ask.** Build only. I test myself in Postman.
+- **Never run git commands.** Give me the command; I run it.
+- I am learning: when asked, explain code by file and line number in simple words.
+- Before editing, say what and why, and wait for my yes (see `SageantWebApi/CLAUDE.md`).
 
 ## 2. The product
 
-Sageant is an ERP-style hub that connects the tools a small online shop uses (Shopify, WhatsApp, email, spreadsheets). It keeps orders, stock, customers, messages and run history in one database. AI agents do routine cross-system work. Staff watch and make the final call on anything sensitive. We do not replace Shopify.
+Sageant is an ERP-style hub for a small online shop. It connects Shopify, WhatsApp, email and spreadsheets, and keeps orders, stock, customers, messages and run history in one database. AI agents do routine cross-system work. Staff make the final call on sensitive actions. It does not replace Shopify.
 
 Main story: "We received 20 new orders. Check stock, find shortages, update affected orders, notify the customers." Order Agent loads orders, Inventory Agent checks stock, shortages are tagged in Shopify, Notification Agent messages customers on WhatsApp, every step is logged.
 
-Stack decisions:
-- Backend system of record: .NET Core Web API (REST) with EF Core and PostgreSQL.
-- Agents: CrewAI (Python), a separate service later. Agents act only through tools that call the .NET API. Agents never write to the database directly.
-- No LangChain or LangGraph unless CrewAI clearly cannot do something. If we ever add them, say why first.
-- Front end: React/Next.js dashboard (12 screens designed, light mode, accent #2F54D8).
+Stack:
+- Backend: .NET 10 Web API (REST), EF Core, PostgreSQL. System of record.
+- Agents: CrewAI (Python), separate service later. Agents act only through tools that call the .NET API, never the database.
+- No LangChain/LangGraph unless CrewAI clearly cannot do something; explain why first.
+- Front end: React (Vite) in `SageantFrontend/`, 12 screens designed, light mode, accent #2F54D8.
 - pgvector in FYP-II for RAG.
-- Free tiers: Shopify dev store, WhatsApp Cloud API test number, a free LLM API, free email option. Each integration sits behind an interface.
-- Secrets live only on the server. The browser never sees them.
+- Free tiers: Shopify dev store, WhatsApp Cloud API test number, free LLM API, free email. Each integration behind an interface.
+- Secrets only on the server. The browser never sees them.
 
-Design principles: (1) the .NET API owns the data; (2) agents use a small allow-listed set of tools and business rules are plain code; (3) humans decide sensitive actions; (4) every tool call is logged with secrets and phone numbers masked; (5) every dashboard button works or is visibly disabled.
+Principles: (1) the API owns the data; (2) agents use a small allow-listed tool set, business rules are plain code; (3) humans decide sensitive actions; (4) every tool call logged with secrets and phone numbers masked; (5) every dashboard button works or is visibly disabled.
 
-Scope: FYP-I (Sep to Dec 2026, demo on or after 7 Dec 2026, date unconfirmed) covers requirements, Supervisor routing for 3 intents, Order Agent with Shopify, Inventory Agent, CRM Agent, Notification Agent with WhatsApp, and a dashboard. FYP-II (4 Jan to 30 Apr 2027) adds approval pause/resume, forecasting, RAG, audit log and roles, workflow builder, and evaluation against a single-agent baseline.
+Scope: FYP-I (Sep to Dec 2026, demo on or after 7 Dec 2026, date unconfirmed): requirements, Supervisor routing for 3 intents, Order Agent + Shopify, Inventory Agent, CRM Agent, Notification Agent + WhatsApp, dashboard. FYP-II (4 Jan to 30 Apr 2027): approval pause/resume, forecasting, RAG, audit log and roles, workflow builder, evaluation vs a single-agent baseline.
 
-## 3. Azure setup (current state)
+## 3. Azure setup
 
-Account: Azure for Students (no card, $100 credit), signed in with an SSUET student account. The subscription only allows these regions: East Asia, Malaysia West, Poland Central, Central India, UAE North. Everything is in **East Asia**. Resource group: **Huzi**. An old group, Huzaifa2, exists from a failed attempt; check it holds no leftover server.
+Azure for Students ($100 credit, no card). Allowed regions only: East Asia, Malaysia West, Poland Central, Central India, UAE North. Everything is in **East Asia**, resource group **Huzi**. Old group Huzaifa2 exists from a failed attempt; check it holds no leftover server.
 
 | Resource | Name | Details |
 |---|---|---|
-| PostgreSQL Flexible Server | `sageant-db-fyp` | Burstable B1ms, 1 vCore, 2 GiB, 32 GiB, version 16.15, HA off, zone 2. Host `sageant-db-fyp.postgres.database.azure.com`. Admin user `huzaifa`. Database `sageant`. Public access on, "Allow public access from any Azure service" ticked (both confirmed by screenshot). |
-| App Service plan | `ASP-Huzi-9659` | F1 (Free), Linux, 1 instance |
-| Web App | `sageant-api` | .NET 10, code deployment. Live URL: `https://sageant-api-gfeyeddhhsbcdvcr.eastasia-01.azurewebsites.net` |
-| Storage account | `sageantimages` | StorageV2, Standard, LRS. Blob container `sageantimages` (same name as the account). Keep it private. |
+| PostgreSQL Flexible Server | `sageant-db-fyp` | B1ms, 32 GiB, v16, HA off. Host `sageant-db-fyp.postgres.database.azure.com`. Admin `huzaifa`. Database `sageant`. Public access on, Azure services allowed. |
+| App Service plan | `ASP-Huzi-9659` | F1 Free, Linux |
+| Web App | `sageant-api` | .NET 10, code deployment. URL `https://sageant-api-gfeyeddhhsbcdvcr.eastasia-01.azurewebsites.net` |
+| Storage account | `sageantimages` | StorageV2, LRS. Private blob container `sageantimages`. |
 
-App settings already set on `sageant-api`: `ConnectionStrings__Default`, `ImageStorage__ConnectionString`, `ImageStorage__Container`.
+App settings on `sageant-api`: `ConnectionStrings__Default`, `ImageStorage__ConnectionString`, `ImageStorage__Container`, `Jwt__Key`, `Jwt__Issuer`, `Jwt__Audience`, `Jwt__ExpiryMinutes` (Jwt ones added 22 Nov, Azure key differs from local).
 
-Free-tier facts (re-check in the portal before relying on them): Postgres B1ms is free for 12 months counted from when the Azure account was created, up to 750 hours a month and 32 GB. Only one Postgres server may run. F1 has no Always On (cold start after idle) and a daily CPU quota, which matters for Shopify/WhatsApp webhooks. The storage account and App Service cost have not yet been confirmed as $0 in Cost Management. pgAdmin4 connects as server "Sageant_DB".
+Free-tier facts (re-check in portal): Postgres B1ms free 12 months from account creation, 750 h/month, 32 GB, one server. F1: no Always On (cold start), daily CPU quota (matters for webhooks). Storage and App Service $0 not yet confirmed in Cost Management. pgAdmin server name "Sageant_DB".
 
-Problems already solved (do not repeat them):
-- Server create failed with `SkuNotAvailable`, `RequestDisallowedByAzure` and a bad region ("Pakistan"). Fix was to use an allowed region (East Asia).
-- pgAdmin "password authentication failed" was a stale saved password in the server's Connection tab. The second "no pg_hba.conf entry... no encryption" message is only pgAdmin retrying without SSL.
-- Extensions must be allow-listed in the server parameter `azure.extensions` before `CREATE EXTENSION`. I was told to tick **VECTOR** and **PGCRYPTO**. `pgcrypto` failed with "not allow-listed" earlier. Status now: unconfirmed. Check with `SHOW azure.extensions;`.
+Solved before (do not repeat): `SkuNotAvailable` / bad region fixed by East Asia. pgAdmin password failure was a stale saved password; the "no pg_hba.conf ... no encryption" line is only the non-SSL retry. Extensions must be in `azure.extensions` first; the scaffold now shows `pgcrypto` in use, so it is allow-listed. VECTOR not confirmed.
 
 ## 4. Repository and deployment
 
-- GitHub repo: `ragehuzi/sageant`, branch `main`. Local folder: `D:\sageant`.
-- Current layout: `SageantWebApi/` (.NET 10 project with `SageantWebApi.csproj`, `SageantWebApi.slnx`, `Program.cs`, `Controllers/`, `Data/`, `Properties/launchSettings.json`, `appsettings*.json`), `.github/workflows/main_sageant-api.yml`, `README.md`, `.gitignore` (from `dotnet new gitignore`, already ignores `.env`; verified with `git check-ignore -v .env`).
-- Planned monorepo layout: `api/` (or keep `SageantWebApi/`), `agents/`, `web/`, `db/` (schema and numbered SQL scripts), `deploy/`, `docs/`, plus root `CLAUDE.md`, `README.md`, `.env`, `.env.example`, `docker-compose.yml`. If the API folder is renamed, update the workflow paths.
-- Deployment: Azure Deployment Center connected to the repo. GitHub Actions builds and publishes, App Service only runs the output. I edited the generated workflow so it triggers only on pushes to `main` that touch `SageantWebApi/**` or the workflow file (plus `workflow_dispatch`), and builds/publishes `SageantWebApi/SageantWebApi.csproj`. The first run failed (default paths), the second succeeded. Postman `GET /weatherforecast` on the live URL returned 200.
-- Deployment mode is **code mode**: Dockerfiles are ignored by App Service. Docker is only for teammates running locally. Docker Compose is not built yet. Plan: one root `docker-compose.yml` for API and agents using the Azure database, optional local Postgres profile, root `.env` via `env_file`.
-- Do not put Dockerfiles in `.gitignore`. They must be committed.
+- GitHub `ragehuzi/sageant`, branch `main`, local `D:\sageant`.
+- Layout now: `SageantWebApi/` (API, own `CLAUDE.md`), `SageantFrontend/` (React + Vite, own `CLAUDE.md`, `vercel.json`), `Postgres DB/db sql file - schema info.sql`, `Sageant DB SQL Script.sql` (root), `.github/workflows/main_sageant-api.yml`, `README.md`, `claude_context.md`.
+- On 29 Nov the working tree showed many deleted files under `SageantFrontend/src/` (uncommitted). Not touched by Claude; ask before assuming why.
+- Deploy: GitHub Actions builds/publishes on pushes to `main` touching `SageantWebApi/**` or the workflow file (plus manual dispatch). App Service only runs the output. Code mode: Dockerfiles are ignored by App Service.
+- Planned: `db/` with numbered SQL (`001_...sql`), `agents/`, `docs/`, root `.env.example`, Dockerfile + `docker-compose.yml` for teammates. Docker files must be committed, never git-ignored.
 
-## 5. Configuration and secrets (how it works)
+## 5. Configuration and secrets
 
-- Real values live in a git-ignored `D:\sageant\.env`. Keys use double underscores: `ConnectionStrings__Default`, `ImageStorage__ConnectionString`, `ImageStorage__Container`. Values containing spaces are in double quotes. `.env.example` (names, fake values) should be committed.
-- `Program.cs` starts with `try { DotNetEnv.Env.TraversePath().Load(); } catch (FileNotFoundException) { }` so it finds the root `.env` and ignores the missing file on Azure.
-- On Azure the same names come from App settings. `GetConnectionString("Default")` reads `ConnectionStrings:Default`; the database name `sageant` comes from `Database=` inside the value.
-- `dotnet user-secrets` is the alternative for local values. Keep only one source, or keep them identical. Environment variables override `appsettings.json`.
-- Local and deployed code both use the same hosted Azure database, so local writes land in the live data. Each teammate needs their IP in the Postgres firewall.
-- Plan: create a restricted app role `sageant_app` (CONNECT, SELECT/INSERT/UPDATE/DELETE, sequence usage, default privileges) for the running API. Use `huzaifa` (admin) only for schema work and for now locally. Not done yet.
-- Image settings are read by no code yet.
+- Real values in git-ignored `D:\sageant\.env` (Claude must never read, print or edit it). Keys use `__`: `ConnectionStrings__Default`, `ImageStorage__ConnectionString`, `ImageStorage__Container`, `Jwt__Key`, `Jwt__Issuer` (`sageant-api`), `Jwt__Audience` (`sageant-clients`), `Jwt__ExpiryMinutes` (`1440`).
+- `Program.cs` loads it with `DotNetEnv.Env.TraversePath().Load()` and ignores a missing file (Azure).
+- On Azure the same names come from App settings. Env vars override `appsettings.json`.
+- App refuses to start if `Jwt:Key` is missing or under 32 chars (on purpose).
+- Local and deployed both use the same Azure database: local writes are live data. Each teammate needs their IP in the Postgres firewall.
+- Connection string uses the admin `huzaifa` (full rights). Decided 23 Nov: later create a restricted role `sageant_app` (SELECT, INSERT, UPDATE, sequence USAGE, default privileges; **no DELETE for now**; not owner, so no DROP/ALTER). User will do it later; do not write the SQL until asked.
+- `.env.example` (fake values) not yet created.
 
-## 6. Code state
+## 6. Code state (API)
 
-Packages in the project: `Microsoft.AspNetCore.OpenApi`, `Npgsql.EntityFrameworkCore.PostgreSQL`, `Microsoft.EntityFrameworkCore.Design`, `DotNetEnv`, `Swashbuckle.AspNetCore.SwaggerUI`. `BCrypt.Net-Next` was recommended but the build showed `CS0103: The name 'BCrypt' does not exist`, so it was not installed or restored. Resolve this first (`dotnet add SageantWebApi package BCrypt.Net-Next`, `dotnet restore`).
+Packages (`SageantWebApi.csproj`): `Azure.Storage.Blobs` 12.30.2, `BCrypt.Net-Next` 4.2.0, `DotNetEnv` 3.2.0, `Microsoft.AspNetCore.Authentication.JwtBearer` 10.0.15 (11.x needs .NET 11, so pinned), `Microsoft.AspNetCore.OpenApi` 10.0.15, `Microsoft.EntityFrameworkCore.Design`, `Npgsql.EntityFrameworkCore.PostgreSQL` 10.0.3, `Swashbuckle.AspNetCore.SwaggerUI`.
 
-`Program.cs` currently: usings for `Microsoft.EntityFrameworkCore` and `SageantWebApi.Data`; DotNetEnv load; `AddControllers()`; `AddOpenApi()`; `AddDbContext<AppDbContext>(UseNpgsql(GetConnectionString("Default")))`; in Development only: `MapOpenApi()` and `UseSwaggerUI` with endpoint `/openapi/v1.json`, label "Sageant", `RoutePrefix = "sageant"` (UI at `https://localhost:7232/sageant`); then HTTPS redirection, authorization, `MapControllers()`, `Run()`. I was told to set `launchBrowser: true` and `launchUrl: "sageant"` in `Properties/launchSettings.json`; confirm it is done. Swagger is Development-only, so the Azure app does not show it.
+`Program.cs` order: DotNetEnv load, `AddControllers`, `AddOpenApi`, `AddDbContext` (Npgsql, `GetConnectionString("Default")`), Jwt key check, `AddAuthentication(JwtBearer)` with issuer/audience/signing key/lifetime checks and 1 min clock skew, then Development-only `MapOpenApi` + Swagger UI at `/sageant`, `UseHttpsRedirection`, `UseAuthentication`, `UseAuthorization`, `MapControllers`.
 
-Models are generated from the database (database-first), not hand-written:
+`launchSettings.json`: `launchBrowser: true`, `launchUrl: "sageant"`, https `https://localhost:7232`, http `http://localhost:5131`. Swagger is Development-only and has no Bearer "Authorize" button (not built).
+
+Controllers: `OrganisationController.cs`, `RolesController.cs`, `PermissionsController.cs`, `UsersController.cs` (WeatherForecast removed).
+
+Scaffold (database-first). Stop the app first:
 ```
 dotnet ef dbcontext scaffold "Name=ConnectionStrings:Default" Npgsql.EntityFrameworkCore.PostgreSQL --project SageantWebApi --context AppDbContext --context-dir Data --output-dir Data/Entities --no-onconfiguring --force
 ```
-Stop the running app first. Add `--table organisations` to limit it, and drop it to regenerate everything (with `--table`, other tables fall out of the context). Never edit `Data/Entities/*` or `Data/AppDbContext.cs` by hand; use partial classes. Scaffold gave `Organisation` with `OrgId, Name, Website, LogoStorageKey, Timezone, Currency, CreatedAt, UpdatedAt` and `DbSet<Organisation> Organisations`. It must be re-run after the `password_hash` column was added, so `PasswordHash` appears.
+`--table x` limits it (other tables then drop out of the context). Never edit `Data/Entities/*` or `Data/AppDbContext.cs` by hand; use partial classes or re-scaffold. Current entities: `Organisation`, `User`, `Role`, `Permission`, `RolePermission`.
 
-`OrganisationController` (route `api/sageant/[controller]`):
-- `GET` returns the list with safe fields only (no hash).
-- `POST verify` takes `record VerifyRequest([Required] long OrgId, [Required, MaxLength(150)] string Name, [Required, MaxLength(100)] string Password)`, loads the row by id and name, checks `BCrypt.Net.BCrypt.Verify(req.Password, org.PasswordHash)`, returns `401` with one generic message on any failure, and returns the safe fields on success. Hashes created with pgcrypto `crypt(..., gen_salt('bf'))` should verify with BCrypt.Net, but this is untested; if it fails, create the hash in C# instead (a small create endpoint).
-- Earlier I changed the id route parameter from `long` to `int` because Swagger UI rejected the int64 path value. Use `FirstOrDefaultAsync(o => o.OrgId == id)`, not `FindAsync` with a mismatched type (`FindAsync` needs the exact key type, here `long`).
+`Organisation` fields: `OrgId (long), Name, Email, Website?, LogoStorageKey?, PasswordHash, Timezone (default Asia/Karachi), Currency (default PKR, char 3), CreatedAt, UpdatedAt`. Column sizes: email 150, name 150, website 255, logo key 800.
 
-## 7. Database
+## 7. Organisation endpoints (signup, login, me)
 
-Source of truth is `sageant_schema_draft3.sql` (in the Claude Project, 16 tables): `organisations, users, customers, categories, products, product_variants, product_images, inventory_levels, suppliers, purchases, purchase_items, orders, order_items, inventory_movements, messages`. It is multi-tenant: `org_id` on tenant tables, composite foreign keys `(org_id, id)`, JSONB columns, a generated column `available` in `inventory_levels`, partial unique indexes, `NULLS NOT DISTINCT`. The draft says: map composite FKs in EF with `HasForeignKey(new { OrgId, XId })` plus `HasPrincipalKey(new { OrgId, Id })`, and add a global query filter on `OrgId` taken from the JWT, never from the request body. Agent tables and Shopify sync tables come in a later draft. Images are stored in Blob Storage; the database stores only a `storage_key` path, not a URL.
+File: `SageantWebApi/Controllers/OrganisationController.cs`. Base route `api/sageant/organisation` (lowercase, fixed text, not `[controller]`).
 
-Actually created in the live database so far: only `organisations`. I changed it from Draft 3: added `logo_storage_key VARCHAR(800)` and (by request) a `password_hash TEXT NOT NULL` column, dropped and recreated the table. Confirm the current columns in pgAdmin. Note the deviation: Draft 3's `organisations` has no password, while `users` has `password_hash`. An organisation-level password was my choice; reconcile it with the user/login design before building auth. Plan: run the rest of Draft 3 in a `sageant` Query Tool (check the tab says `sageant/huzaifa@...`), then re-scaffold. Save each change as numbered SQL in `db/` (`001_...sql`).
+| Endpoint | Auth | Input | Output |
+|---|---|---|---|
+| `POST /signup` | open | form-data: `email` (req, max 150), `password` (req, 8-100), `name` (req, max 150), `website` (opt, URL, max 255), `logo` (opt file png/jpg/webp, max 2 MB) | `201` orgId, name, website, logoStorageKey, currency, timezone, message. No token. `409` duplicate email. `400` bad input. |
+| `POST /login` | open | JSON `{ email, password }` | `200` orgId, name, logoStorageKey, currency, timezone, token, expiresAt. `401` "Invalid email or password." |
+| `GET /me` | `[Authorize]` | header `Authorization: Bearer <token>` | `200` org info for `org_id` from the token. Test endpoint, can be removed later. |
+| `PATCH /{id}` | `[Authorize]`, `{id}` must equal token `org_id` (else 403) | form-data, only fields to change: `name, email, password, currentPassword, website, removeWebsite, logo, removeLogo, timezone, currency` | `200` orgId, name, email, website, logoStorageKey, currency, timezone. `400` bad input / nothing sent / wrong currentPassword, `404`, `409` email taken, `502` logo upload failed (nothing changed). |
 
-## 8. API conventions and decisions
+Signup details: email trimmed + lowercased; duplicate check in code plus the DB unique index (catch `PostgresException` 23505 → 409); password hashed with BCrypt; currency/timezone from DB defaults; logo uploaded after the row is saved to `organisations/{orgId}/logo.{ext}` in the private container, path saved in `logo_storage_key`. If upload fails the account stays, `logoStorageKey` is null, `message` explains, error logged. Container must already exist. Only extension + content type are checked, not file bytes.
 
-- Use a modular, feature-folder structure in one project (not Clean Architecture with many projects): `Features/<Name>/` (controller, service, DTOs), `Integrations/` (Shopify, WhatsApp, Storage, each behind an interface), `Data/`, `Common/` (ApiResponse, ApiError, exception middleware). Folders need no configuration in .NET; register each feature's services in an extension method. The current code is still flat.
-- Business rules (stock arithmetic, approval rules, WhatsApp window checks) are plain code in services; controllers stay thin.
-- I said I wanted simple code and did not want DTOs for now, so entities are returned directly except where a secret is involved (never return `password_hash`). DTOs are recommended as tables grow; avoid creating them unless I ask.
-- Request validation with attributes on record parameters; generic `401` messages; POST with a JSON body for credentials; hash in the app (BCrypt) rather than in SQL. Real auth later: JWT, with `[Authorize]` and `OrgId` from the token.
-- Write the response/error format once in `docs/api-conventions.md` (suggested: success as `{ "data": ... }`, error as `{ "error": { "code", "message", "details" } }`). Not written yet.
-- Image URLs: the API currently returns only `logoStorageKey` (a path). Undecided: private container with short-lived SAS links (recommended) versus a public container. Blob code is not written yet (needs `Azure.Storage.Blobs` and the `ImageStorage:*` settings).
-- Claude Code files plan: root `CLAUDE.md` (short, always read), `api/CLAUDE.md` and `agents/CLAUDE.md` only when they have their own rules, `.claude/settings.json` with permissions and hooks (for example a hook that blocks editing `.env`), `docs/GUARDRAILS.md`. Check the current Claude Code docs for exact hook syntax.
+PATCH details: email or password change needs `currentPassword`. New logo gets a unique key `organisations/{id}/logo-{guid}.{ext}`, uploaded before saving; the old blob is deleted only after the save works (failure only logged). Cannot send `logo`+`removeLogo` or `website`+`removeWebsite` together. Timezone checked with `TimeZoneInfo`, currency 3 letters (stored upper case).
 
-## 9. Open items
+Logo link: login, me and PATCH also return `logoUrl`, a read-only SAS link valid 24 h, made by private `LogoUrl(key)` from the storage connection string (container stays private). Null if no logo or if the link fails (error logged). Signup returns only `logoStorageKey`.
 
-1. Install and restore `BCrypt.Net-Next`; rebuild.
-2. Confirm `PGCRYPTO` and `VECTOR` are in `azure.extensions`, and the `organisations` table has `password_hash`; re-run scaffold.
-3. Run `/api/sageant/Organisation` and `/verify` locally in Swagger, then push and test on Azure (the app settings and firewall are already in place).
-4. Run the rest of the Draft 3 schema and re-scaffold.
-5. Create `sageant_app` and switch the deployed app to it.
-6. Write blob/image code and decide SAS versus public.
-7. Check Cost Management shows $0 for Postgres, App Service and storage, and confirm the end date of the 12-month free offer (must run past 30 Apr 2027).
-8. Commit `.env.example`, `CLAUDE.md`, Docker files, and numbered SQL scripts. Add a Dockerfile and `docker-compose.yml` for teammates.
-9. Create the `agents/` (CrewAI) and `web/` folders; deploy CrewAI as a second service in East Asia later.
+Login details: email match ignores case; BCrypt verify (pgcrypto `crypt(...,gen_salt('bf'))` hashes verified OK on 20 Nov); one generic 401 message.
 
-## 10. First task for you
+JWT: HMAC-SHA256, claims `org_id` and `name` only, 24 h expiry (`Jwt:ExpiryMinutes`, default 1440). Created in private `CreateToken` method in the controller. Checked on every request by `UseAuthentication()`. Rule for every new endpoint: put `[Authorize]` on it and take `OrgId` from the `org_id` claim, never from the body. No refresh token, no logout, no login rate limit yet.
 
-Read the repo, confirm the state above against the real files (especially `Program.cs`, the controller, `Data/Entities/Organisation.cs`, the workflow and `launchSettings.json`), list any difference, and fix the build error from item 1. Then stop and wait for my next instruction.
+Demo org: "Demo Shop", org_id 1, PKR, Asia/Karachi. Ask Huzaifa for its email and password; do not store them here.
+
+## 7a. Users, roles, permissions endpoints
+
+Files: `Controllers/RolesController.cs`, `PermissionsController.cs`, `UsersController.cs`. All `[Authorize]` with the **org token** (users cannot log in yet). Every query filtered by `org_id` from the token (`private long OrgId`). JSON bodies. PATCH = send only fields to change. Unique-index errors (23505) caught and returned as `409`.
+
+| Route (`api/sageant/...`) | What it does |
+|---|---|
+| `GET roles`, `GET roles/{id}` | list (with userCount) / one role with its permissions |
+| `POST roles` `{ roleName }` | create, never `is_system`; `409` duplicate name in org |
+| `PATCH roles/{id}` `{ roleName }` | rename; `409` if system role or name taken |
+| `DELETE roles/{id}` | real delete; `409` if system role or still has users; role_permissions removed by DB cascade |
+| `GET roles/{id}/permissions` | permissions of the role |
+| `PUT roles/{id}/permissions` `{ permissionIds: [1,4] }` | replaces the whole list (diff: remove/add, one SaveChanges); `[]` clears; `409` for system roles; `400` unknown ids |
+| `GET permissions`, `GET permissions/{id}` | shared catalogue (all orgs) |
+| `POST permissions` `{ code, description? }` | code like `order.edit`, saved lowercase, unique |
+| `PATCH permissions/{id}` | code and/or description (`""` clears description) |
+| `DELETE permissions/{id}` | real delete; `409` while any role uses it |
+| `GET users`, `GET users/{id}` | active + deactivated users with roleName; never password_hash |
+| `POST users` `{ fullName, email, password, roleId, phone? }` | role must be in this org; email unique across all orgs (`ux_users_email`) |
+| `PATCH users/{id}` | fullName, email, phone (`""` clears), password (org resets it, no current password), roleId, isActive |
+| `DELETE users/{id}` | **deactivates** (`is_active = false`), row kept |
+| `POST users/{id}/photo` (form-data `photo`), `DELETE users/{id}/photo` | png/jpg/webp max 2 MB to `users/{orgId}/{userId}/photo-{guid}.ext`; old blob deleted after save; all user responses have `profileImageStorageKey` + `profileImageUrl` (24 h SAS) |
+
+Known limits: permissions are shared, so any org can change or delete codes for everyone (user's choice, 29 Nov). Permission codes are stored but **not checked** yet. System roles can only be made with SQL. A user email may equal an organisation email (separate tables).
+
+## 8. Database
+
+- Source of truth: `sageant_schema_draft3.sql` (Claude Project, 16 tables: organisations, users, customers, categories, products, product_variants, product_images, inventory_levels, suppliers, purchases, purchase_items, orders, order_items, inventory_movements, messages). Multi-tenant: `org_id` on tenant tables, composite FKs `(org_id, id)`, JSONB, generated `available` in inventory_levels, partial unique indexes, `NULLS NOT DISTINCT`.
+- EF mapping for composite FKs: `HasForeignKey(new { OrgId, XId })` + `HasPrincipalKey(new { OrgId, Id })`. Later: global query filter on `OrgId` from the JWT.
+- Repo SQL files: `Sageant DB SQL Script.sql` (root) creates `organisations`, `users`, `roles`, `permissions`, `role_permissions`; `Postgres DB/db sql file - schema info.sql`.
+- Live indexes known: `ux_organisations_email ON organisations (lower(email))`, `ux_users_email ON users (lower(email))` (login is global).
+- `organisations` deviates from Draft 3: has `email`, `password_hash`, `logo_storage_key`. Org-level login exists now while `users` also has its own table; reconcile org login vs user login before building user auth.
+- Images in Blob Storage; DB stores only the `storage_key` path, never a URL. Showing images later needs short-lived SAS links (recommended, not built).
+- Save each schema change as numbered SQL in `db/` (planned).
+
+## 9. API conventions and decisions
+
+- One project, feature folders later (`Features/<Name>/`, `Integrations/`, `Common/`). Code is still flat. No extra classes, files or layers unless asked.
+- Business rules in plain code; controllers thin (currently logic lives in the controller by choice, to stay simple).
+- No DTOs for now; return anonymous objects with safe fields. Never return `password_hash`.
+- Validation by attributes on request records. Generic 401 messages. Credentials via POST body.
+- Short one-line comments in easy words.
+- After code changes: check packages with `dotnet list SageantWebApi package`, build, report result.
+- Planned: `docs/api-conventions.md` (success `{ "data": ... }`, error `{ "error": { code, message, details } }`), not written.
+
+## 10. Open items
+
+1. Create `sageant_app` restricted role and switch both connection strings (user will do later; no DELETE).
+2. (done 29 Nov: SAS logoUrl) Consider a separate refresh if pages stay open over 24 h.
+3. Reconcile organisation login vs `users` login; then role/permission checks.
+4. Run the rest of Draft 3 and re-scaffold.
+5. Swagger Bearer "Authorize" button (optional).
+6. Login rate limit; refresh tokens (FYP-II).
+7. Confirm VECTOR in `azure.extensions`.
+8. Check Cost Management shows $0 and the free offer runs past 30 Apr 2027.
+9. Commit `.env.example`, numbered SQL in `db/`, Dockerfile + `docker-compose.yml`.
+10. Create `agents/` (CrewAI); deploy as a second service later.
+
+## 11. Session log
+
+- **15-20 Nov**: Azure resources created; deploy pipeline working; organisations table + scaffold; first verify endpoint.
+- **20 Nov**: saved this file and `SageantWebApi/CLAUDE.md`. BCrypt build error fixed (4.2.0). Login changed to name + password, tested locally (200/401).
+- **20-22 Nov**: `email` column added by Huzaifa and scaffolded. Login changed to email + password (case-insensitive). JWT added (package, Program.cs, `CreateToken`, `/me`). Jwt keys added to `.env` and Azure.
+- **22-23 Nov**: Signup endpoint with optional logo upload to Blob (`Azure.Storage.Blobs`). Routes made lowercase: `/signup`, `/login`, `/me`. Discussed restricted DB role (deferred).
+- **29 Nov**: this file restructured with an index. PATCH /{id} update endpoint added. logoUrl (24 h SAS) added to login, me, PATCH. Repo now also has `SageantFrontend/`, user/role/permission entities and root SQL script. Users, roles, permissions CRUD controllers added (org token). User photo endpoints added.

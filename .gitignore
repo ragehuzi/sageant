@@ -6,6 +6,9 @@
 # dotenv files
 .env
 
+# local database script, keep off GitHub
+/Sageant DB SQL Script.sql
+
 # User-specific files
 *.rsuser
 *.suo
