@@ -152,7 +152,7 @@ namespace SageantWebApi.Controllers
         }
 
         // GET api/sageant/organisation/list
-        // open to anyone: only id and name, for the sign-in dropdown
+        // open to anyone: id, name and logo link, for the sign-in dropdown
         [AllowAnonymous]
         [HttpGet("list")]
         public async Task<IActionResult> List()
@@ -160,10 +160,11 @@ namespace SageantWebApi.Controllers
             var orgs = await _db.Organisations
                 .AsNoTracking()
                 .OrderBy(o => o.Name)
-                .Select(o => new { o.OrgId, o.Name })
+                .Select(o => new { o.OrgId, o.Name, o.LogoStorageKey })
                 .ToListAsync();
 
-            return Ok(orgs);
+            // logo link is made here, after the query, because the database cannot make it
+            return Ok(orgs.Select(o => new { o.OrgId, o.Name, logoUrl = LogoUrl(o.LogoStorageKey) }));
         }
 
         // GET api/sageant/organisation/me

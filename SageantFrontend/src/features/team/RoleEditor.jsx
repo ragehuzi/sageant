@@ -17,7 +17,7 @@ import {
   ROLES_KEY,
   setRolePermissions,
 } from './api.js'
-import { BackLink, ConfirmButton, FormSkeleton, RowsSkeleton, setFlash } from './parts.jsx'
+import { ConfirmButton, FormSkeleton, RowsSkeleton, setFlash } from './parts.jsx'
 
 const MAX_NAME = 50 // roles.role_name VARCHAR(50) NOT NULL, unique per organisation
 
@@ -155,12 +155,10 @@ export default function RoleEditor({ roleId }) {
     }
   }
 
-  const back = <BackLink to="/team/roles" label="All roles" />
 
   if (loadError) {
     return (
       <div className="team-tab">
-        {back}
         <div className="team-state team-state--error" role="alert">
           <p>{loadError}</p>
           <button type="button" className="btn btn-outline btn-small" onClick={() => window.location.reload()}>
@@ -174,7 +172,6 @@ export default function RoleEditor({ roleId }) {
   if (!ready) {
     return (
       <div className="team-tab" aria-busy="true">
-        {back}
         <span className="sr-only">Loading…</span>
         <FormSkeleton fields={1} />
         <RowsSkeleton count={6} />
@@ -190,8 +187,6 @@ export default function RoleEditor({ roleId }) {
 
   return (
     <div className="team-tab">
-      {back}
-
       <form className="team-access" onSubmit={onSubmit} noValidate>
         <div className="team-access-name">
           <Field label="Role name" hint={`Required. Up to ${MAX_NAME} characters, unique in your organisation.`}>
@@ -217,9 +212,9 @@ export default function RoleEditor({ roleId }) {
         </div>
 
         <section aria-labelledby="access-title">
-          <div className="team-card-head">
-            <h2 id="access-title">Access</h2>
-            <p>
+          <div className="team-fsec-wrap">
+            <h2 id="access-title" className="team-fsec">Access</h2>
+            <p className="team-muted">
               {locked
                 ? 'This is a system role with full access. It can’t be changed.'
                 : 'Tick what people with this role can do on each menu. Read shows the menu; Create, Update and Delete need Read.'}

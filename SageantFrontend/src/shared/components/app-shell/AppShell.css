@@ -69,7 +69,7 @@ body:has(.shell) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 4rem;
+  height: 3.5rem;
   padding-inline: 0.375rem;
 }
 
@@ -186,16 +186,16 @@ a.shell-link:focus-visible {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  min-height: 4rem;
-  padding: 0.5rem clamp(1.25rem, 3.5vw, 3rem);
-  /* White with a soft mint wash from the menu side, so the bar reads as its own layer */
+  min-height: 3.5rem;
+  padding: 0.375rem clamp(1rem, 2.5vw, 2rem);
+  /* Deep teal like the sidebar, easing slightly lighter to the right; white text */
   background: linear-gradient(
     100deg,
-    var(--mint-soft) 0%,
-    color-mix(in srgb, var(--mint-soft) 60%, var(--white)) 45%,
-    color-mix(in srgb, var(--mint-soft) 28%, var(--white)) 100%
+    color-mix(in srgb, var(--teal) 92%, black) 0%,
+    var(--teal) 45%,
+    color-mix(in srgb, var(--teal) 82%, var(--jade-strong)) 100%
   );
-  border-bottom: 1px solid color-mix(in srgb, var(--sage) 60%, var(--white));
+  border-bottom: 1px solid color-mix(in srgb, var(--teal) 70%, black);
 }
 .shell-crumb {
   display: flex;
@@ -204,7 +204,7 @@ a.shell-link:focus-visible {
   min-width: 0;
   margin: 0;
   font-size: 0.875rem;
-  color: var(--slate);
+  color: color-mix(in srgb, var(--white) 78%, var(--teal));
 }
 
 .shell-crumb span,
@@ -215,7 +215,7 @@ a.shell-link:focus-visible {
 }
 
 .shell-crumb strong {
-  color: var(--teal);
+  color: var(--white);
   font-weight: 650;
 }
 
@@ -223,7 +223,7 @@ a.shell-link:focus-visible {
   width: 1rem;
   height: 1rem;
   transform: rotate(-90deg);
-  color: color-mix(in srgb, var(--slate) 60%, var(--cream));
+  color: color-mix(in srgb, var(--white) 60%, var(--teal));
 }
 
 .shell-topbar-actions {
@@ -236,8 +236,8 @@ a.shell-link:focus-visible {
 .shell-icon-btn {
   display: inline-grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border: 0;
   border-radius: 0.75rem;
   background: transparent;
@@ -255,9 +255,9 @@ a.shell-link:focus-visible {
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  min-height: 44px;
+  min-height: 40px;
   max-width: 16rem;
-  padding: 0.25rem 0.625rem 0.25rem 0.25rem;
+  padding: 0.1875rem 0.625rem 0.1875rem 0.1875rem;
   border: 0;
   border-radius: 0.875rem;
   background: var(--white);
@@ -510,15 +510,15 @@ a.shell-link:focus-visible {
 /* ---------- Tab bar: a quiet cream strip under the top bar, with browser-style tabs ---------- */
 .shell-tabbar {
   position: sticky;
-  top: 4rem;
+  top: 3.5rem;
   z-index: 19;
-  padding: 0.5rem clamp(1.25rem, 3.5vw, 3rem) 0;
+  padding: 0.375rem clamp(1rem, 2.5vw, 2rem) 0;
   /* One step greener than the top bar, fading the same way; the open tab is white */
   background: linear-gradient(
     100deg,
-    color-mix(in srgb, var(--sage) 35%, var(--mint-soft)) 0%,
-    color-mix(in srgb, var(--sage) 12%, var(--mint-soft)) 50%,
-    color-mix(in srgb, var(--mint-soft) 70%, var(--white)) 100%
+    color-mix(in srgb, var(--sage) 42%, var(--mint-soft)) 0%,
+    color-mix(in srgb, var(--sage) 20%, var(--mint-soft)) 50%,
+    color-mix(in srgb, var(--mint-soft) 80%, var(--white)) 100%
   );
   box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--sage) 60%, var(--white));
 }
@@ -527,7 +527,7 @@ a.shell-link:focus-visible {
   display: flex;
   align-items: flex-end;
   gap: 0.25rem;
-  max-width: 76rem;
+  max-width: 90rem;
   margin: 0 auto;
   padding-inline: 0.75rem; /* room for the open tab's curved feet */
   overflow-x: auto;
@@ -544,11 +544,11 @@ a.shell-link:focus-visible {
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
-  min-height: 2.75rem;
-  padding: 0.5rem 1.25rem;
-  border-radius: 0.75rem 0.75rem 0 0;
-  color: var(--slate);
-  font-size: 0.9375rem;
+  min-height: 2.375rem;
+  padding: 0.375rem 1rem;
+  border-radius: 0.625rem 0.625rem 0 0;
+  color: var(--teal);
+  font-size: 0.875rem;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
@@ -606,7 +606,7 @@ a.shell-link:focus-visible {
 .shell-main {
   flex: 1;
   min-width: 0;
-  padding: 1.5rem clamp(1.25rem, 3vw, 2.5rem) 3rem;
+  padding: 1rem clamp(1rem, 2.5vw, 2rem) 2rem;
 }
 
 /* ---------- Loading motion ---------- */
@@ -686,24 +686,33 @@ a.shell-link:focus-visible {
 
 /* Wide work area, as in business apps (lists use the width; forms limit themselves) */
 .shell-page {
-  max-width: 76rem;
+  max-width: 90rem;
   margin: 0 auto;
 }
 
+/* Title + description on the left, the page's main action on the right: one row, as in ERP control panels */
 .shell-page-head {
-  margin-bottom: 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.shell-page-title {
+  min-width: 0;
 }
 
 .shell-page-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-top: 1rem;
 }
 
 .shell-page-head h1 {
   margin: 0;
-  font-size: clamp(1.375rem, 1.8vw, 1.625rem); /* compact, like business apps */
+  font-size: 1.375rem; /* compact, like business apps */
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -711,8 +720,8 @@ a.shell-link:focus-visible {
 }
 
 .shell-page-head p {
-  margin: 0.25rem 0 0;
-  font-size: 0.9375rem;
+  margin: 0.125rem 0 0;
+  font-size: 0.875rem;
   max-width: 40rem;
   color: var(--slate);
   line-height: 1.5;
@@ -815,7 +824,7 @@ a.shell-link:focus-visible {
   }
 
   .shell-main {
-    padding: 1.5rem var(--gutter) 3rem;
+    padding: 1rem var(--gutter) 2rem;
     padding-left: max(var(--gutter), env(safe-area-inset-left));
     padding-right: max(var(--gutter), env(safe-area-inset-right));
   }
@@ -841,4 +850,66 @@ a.shell-link:focus-visible {
   .shell-scrim {
     transition: none;
   }
+}
+
+/* ---------- Compact forms inside the app (ERP density; sign-in pages keep their larger fields) ---------- */
+.shell-page .field {
+  margin-bottom: 0.875rem;
+}
+
+.shell-page .field input:not([type='checkbox']):not([type='radio']):not([type='range']),
+.shell-page .select select,
+.shell-page .sselect-trigger {
+  min-height: 2.5rem;
+}
+
+.shell-page .field-label,
+.shell-page .field label:not(.org-check) {
+  font-size: 0.875rem;
+}
+
+@media (max-width: 900px) {
+  .shell-page .field input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  .shell-page .select select,
+  .shell-page .sselect-trigger {
+    min-height: 44px; /* touch target */
+  }
+}
+
+/* On the dark top bar: white icons, a faint white lift on hover, and a glassy organisation button */
+.shell-topbar .shell-icon-btn {
+  color: var(--white);
+}
+
+.shell-topbar .shell-icon-btn:hover,
+.shell-topbar .shell-icon-btn[aria-expanded='true'] {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.shell-topbar .shell-icon-btn:focus-visible,
+.shell-topbar .shell-org-btn:focus-visible,
+.shell-topbar .shell-logo--dark:focus-visible {
+  outline: 2px solid var(--mint-soft);
+  outline-offset: 2px;
+}
+
+.shell-topbar .shell-org-btn {
+  background: rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+  color: var(--white);
+}
+
+.shell-topbar .shell-org-btn:hover,
+.shell-topbar .shell-org-btn[aria-expanded='true'] {
+  background: rgb(255 255 255 / 0.14);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4);
+}
+
+.shell-topbar .shell-chevron {
+  color: color-mix(in srgb, var(--white) 75%, var(--teal));
+}
+
+/* The loading bar glows mint on the dark bar */
+.shell-topbar .shell-progress span {
+  background: linear-gradient(90deg, transparent, var(--mint-soft) 30%, var(--jade) 70%, transparent);
 }

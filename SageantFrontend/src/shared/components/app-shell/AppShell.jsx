@@ -7,8 +7,6 @@ import { can, menuFor, TEAM_MENU, whoIs } from '@/shared/lib/access.js'
 import Icon from '@/shared/components/Icon.jsx'
 import OrgAvatar from '@/shared/components/OrgAvatar.jsx'
 import { Notice } from '@/shared/components/form/FormParts.jsx'
-import logoApp2x from '@/shared/assets/logo/logo-app-h2x.png'
-import logoApp3x from '@/shared/assets/logo/logo-app-h3x.png'
 import './AppShell.css'
 
 // Shown instead of the page when the role doesn't allow it.
@@ -361,9 +359,10 @@ export function ShellFrame({ pending = false, children }) {
             >
               <Icon name="menu" />
             </button>
-            {/* White top bar (phones): the normal dark-on-light logo */}
-            <Link to="/dashboard" className="shell-logo shell-topbar-logo" aria-label="Sageant dashboard">
-              <img src={logoApp2x} srcSet={`${logoApp2x} 2x, ${logoApp3x} 3x`} height="36" alt="" />
+            {/* Dark top bar (phones): solid app icon + white wordmark (brand rule for dark surfaces) */}
+            <Link to="/dashboard" className="shell-logo shell-logo--dark shell-topbar-logo" aria-label="Sageant dashboard">
+              <img src="/favicon.png" width="32" height="32" alt="" />
+              <span className="shell-wordmark">Sageant</span>
             </Link>
             <p className="shell-crumb">
               <span>{session.name}</span>
@@ -447,8 +446,10 @@ export default function AppShell({
           </Notice>
           {allowed && (title || description) && (
             <div className="shell-page-head">
-              {title && <h1>{title}</h1>}
-              {description && <p>{description}</p>}
+              <div className="shell-page-title">
+                {title && <h1>{title}</h1>}
+                {description && <p>{description}</p>}
+              </div>
               {actions && <div className="shell-page-actions">{actions}</div>}
             </div>
           )}

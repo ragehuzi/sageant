@@ -571,8 +571,8 @@
 /* ---------- User cards: horizontal (photo left, details right), like kanban cards ---------- */
 .team-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+  gap: 0.75rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -583,11 +583,11 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-content: start;
-  column-gap: 1rem;
+  column-gap: 0.875rem;
   height: 100%;
-  padding: 1rem;
+  padding: 0.875rem;
   border: 1px solid var(--line);
-  border-radius: 1rem;
+  border-radius: 0.75rem;
   background: var(--white);
   text-align: left;
   transition: box-shadow 0.2s var(--ease), border-color 0.2s var(--ease);
@@ -741,10 +741,10 @@
   grid-column: 1;
   grid-row: 1 / span 4;
   align-self: start;
-  width: 4.5rem;
-  height: 4.5rem;
+  width: 3.5rem;
+  height: 3.5rem;
   border-radius: 50%;
-  font-size: 1.375rem;
+  font-size: 1.125rem;
 }
 
 .team-ucard h3 {
@@ -1068,4 +1068,129 @@
   .team-row-actions .btn {
     flex: 1;
   }
+}
+
+/* ---------- Form view (create / edit): ERP-style sheet ---------- */
+/* Page title as a breadcrumb: "Users › Edit user"; the first part returns to the list */
+.team-title-crumb {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.375rem;
+  min-width: 0;
+}
+
+.team-title-crumb a {
+  color: var(--jade-strong);
+  text-decoration: none;
+}
+
+.team-title-crumb a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.team-title-crumb-sep {
+  width: 1.125rem;
+  height: 1.125rem;
+  transform: rotate(-90deg);
+  color: color-mix(in srgb, var(--slate) 60%, var(--white));
+}
+
+/* Record header: a bordered panel with the photo on the left and the name + photo actions beside it,
+   all lined up to the photo's top edge */
+.team-record-head {
+  padding: 1rem 1.25rem;
+  margin-bottom: 0.25rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.75rem;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--mint-soft) 55%, var(--white)), var(--white) 70%);
+}
+
+.team-record-head .team-photo {
+  align-items: flex-start;
+  gap: 1.25rem;
+}
+
+.team-record-head .team-photo-avatar.org-avatar {
+  flex: none;
+  width: 6.5rem;
+  height: 6.5rem;
+  font-size: 1.75rem;
+  box-shadow: 0 0 0 3px var(--white), 0 0 0 4px var(--line-strong);
+}
+
+.team-record-head .team-photo-side {
+  flex: 1;
+  padding-top: 0.25rem;
+}
+
+@media (max-width: 600px) {
+  .team-record-head {
+    padding: 0.875rem;
+  }
+
+  .team-record-head .team-photo-avatar.org-avatar {
+    width: 4.5rem;
+    height: 4.5rem;
+    font-size: 1.25rem;
+  }
+}
+
+.team-record-name {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  color: var(--teal);
+  overflow-wrap: anywhere;
+}
+
+.team-record-sub {
+  margin: 0.125rem 0 0.5rem;
+  font-size: 0.875rem;
+  color: var(--slate);
+}
+
+/* Section separator: a small heading followed by a rule, as in ERP form views */
+.team-fsec {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.25rem 0 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--teal);
+}
+
+.team-fsec::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line-strong);
+}
+
+.team-fsec-wrap .team-fsec {
+  margin-top: 0;
+}
+
+.team-fsec-wrap .team-muted {
+  margin-bottom: 0.75rem;
+  font-size: 0.875rem;
+}
+
+/* The save row sits under a full-width line */
+.team-editor .team-row-actions {
+  margin-top: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+/* Preview column divided from the form by a line */
+.team-editor-preview {
+  padding-left: 1.25rem;
+  border-left: 1px solid var(--line);
 }

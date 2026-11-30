@@ -248,7 +248,7 @@ export function UserCardsSkeleton({ count = 4 }) {
       {Array.from({ length: count }, (_, i) => (
         <li key={i}>
           <div className="team-ucard team-sk-card">
-            <Sk className="team-sk-photo" w="4.5rem" h="4.5rem" r="50%" />
+            <Sk className="team-sk-photo" w="3.5rem" h="3.5rem" r="50%" />
             <Sk w="55%" h="1rem" />
             <Sk w="40%" h="1.375rem" r="999px" />
             <Sk w="80%" />

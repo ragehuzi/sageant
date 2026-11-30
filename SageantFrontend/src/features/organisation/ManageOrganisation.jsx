@@ -284,6 +284,7 @@ function ProfileForm({ org, save }) {
         </div>
       </div>
 
+      <div className="org-grid">
       <Field label="Organisation name">
         {(id) => (
           <input
@@ -321,6 +322,7 @@ function ProfileForm({ org, save }) {
           />
         )}
       </Field>
+      </div>
 
       {!websiteKnown && (
         <label className="org-check">
@@ -562,7 +564,7 @@ function OrgBanner({ org }) {
   return (
     <section className="org-banner" aria-label="Your organisation">
       <Leaves className="org-banner-leaves" />
-      <OrgAvatar name={org.name} logoUrl={org.logoUrl} size="xl" className="org-banner-avatar" />
+      <OrgAvatar name={org.name} logoUrl={org.logoUrl} size="lg" className="org-banner-avatar" />
       <div className="org-banner-text">
         <h2>{org.name}</h2>
         <p className="org-banner-contact">

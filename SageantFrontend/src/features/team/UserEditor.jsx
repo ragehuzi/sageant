@@ -19,7 +19,7 @@ import {
   userKey,
   USERS_KEY,
 } from './api.js'
-import { BackLink, FormSkeleton, setFlash } from './parts.jsx'
+import { FormSkeleton, setFlash } from './parts.jsx'
 
 // users: full_name VARCHAR(150) NOT NULL, email VARCHAR(150) NOT NULL (unique everywhere),
 // password_hash NOT NULL (API: 8–100 characters), role_id NOT NULL, phone VARCHAR(20) NULL.
@@ -179,12 +179,10 @@ export default function UserEditor({ userId }) {
     }
   }
 
-  const back = <BackLink to="/team/users" label="All users" />
 
   if (loadError) {
     return (
       <div className="team-tab">
-        {back}
         <div className="team-card team-state team-state--error" role="alert">
           <p>{loadError}</p>
           <button type="button" className="btn btn-outline btn-small" onClick={() => window.location.reload()}>
@@ -198,7 +196,6 @@ export default function UserEditor({ userId }) {
   if (!roles || (editing && !user)) {
     return (
       <div className="team-tab" aria-busy="true">
-        {back}
         <span className="sr-only">Loading…</span>
         <FormSkeleton fields={6} />
       </div>
@@ -208,7 +205,6 @@ export default function UserEditor({ userId }) {
   if (!roles.length) {
     return (
       <div className="team-tab">
-        {back}
         <section className="team-card team-state">
           <strong>Create a role first</strong>
           <p>Every user needs a role, which decides what they can see. Start with one like Manager or Cashier.</p>
@@ -225,18 +221,8 @@ export default function UserEditor({ userId }) {
 
   return (
     <div className="team-tab">
-      {back}
-
       <div className="team-editor">
         <section className="team-card" aria-labelledby="user-form-title">
-          <div className="team-card-head">
-            <h2 id="user-form-title">{editing ? `Edit ${user.fullName}` : 'Create a user'}</h2>
-            <p>
-              {editing
-                ? 'Change only what you need. Leave the password empty to keep it.'
-                : 'They sign in as a team member with this email and password.'}
-            </p>
-          </div>
           <form onSubmit={onSubmit} noValidate>
             {rawPhoto && (
               <ImageCropper
@@ -250,13 +236,18 @@ export default function UserEditor({ userId }) {
               />
             )}
 
-            <div className="field">
-              <span className="field-label">
-                Profile photo <span className="field-optional">(optional)</span>
-              </span>
+            <div className="team-record-head">
               <div className="team-photo">
                 <OrgAvatar name={previewName} logoUrl={shownPhoto} size="lg" className="team-photo-avatar" />
                 <div className="team-photo-side">
+                  <h2 id="user-form-title" className="team-record-name">
+                    {editing ? form.fullName.trim() || user.fullName : form.fullName.trim() || 'New user'}
+                  </h2>
+                  <p className="team-record-sub">
+                    {editing
+                      ? 'Change only what you need, then save.'
+                      : 'They sign in as a team member with this email and password.'}
+                  </p>
                   <div className="team-photo-actions">
                     <input
                       ref={photoInput}
@@ -298,13 +289,14 @@ export default function UserEditor({ userId }) {
                   <p className="field-hint">
                     {removePhoto
                       ? 'The photo will be removed when you save.'
-                      : 'PNG, JPG or WebP. You crop it to a circle. Without a photo, initials are shown.'}
+                      : 'Photo (optional): PNG, JPG or WebP, cropped to a circle. Without one, initials are shown.'}
                   </p>
                 </div>
               </div>
               <Notice kind="error">{photoError}</Notice>
             </div>
 
+            <h3 className="team-fsec">Details</h3>
             <div className="team-grid">
               <Field label="Full name">
                 {(id) => (
@@ -334,6 +326,10 @@ export default function UserEditor({ userId }) {
                   />
                 )}
               </Field>
+            </div>
+
+            <h3 className="team-fsec">Sign-in &amp; contact</h3>
+            <div className="team-grid">
               <Field label="Email" hint="Used to sign in. Must not be used by any other Sageant user.">
                 {(id) => (
                   <input
@@ -363,7 +359,7 @@ export default function UserEditor({ userId }) {
                   />
                 )}
               </Field>
-              <Field label={editing ? 'New password' : 'Password'} optional={editing} hint="At least 8 characters.">
+              <Field label={editing ? 'New password' : 'Password'} optional={editing} hint={editing ? 'At least 8 characters. Leave empty to keep the current one.' : 'At least 8 characters.'}>
                 {(id) => (
                   <PasswordInput
                     id={id}

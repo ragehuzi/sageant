@@ -153,7 +153,7 @@ Then add one line to the route table in `src/app/App.jsx`: `'/orders': OrdersPag
 - Session (JWT) in `localStorage` via `shared/lib/session.js`. Never put secrets in the frontend.
 - Two kinds of session: `kind: 'owner'` (organisation login, can do everything) and `kind: 'user'` (team member; `user`, `role`, `permissions`). `name`, `logoUrl`, `currency`, `timezone` are always the organisation's.
 - Team sign-in endpoints the frontend expects (the API must provide them):
-  - `GET /api/sageant/organisation/list` (public) → `[{ orgId, name }]`
+  - `GET /api/sageant/organisation/list` (public) → `[{ orgId, name, logoUrl }]` (logoUrl may be null: initials are shown)
   - `POST /api/sageant/users/login` `{ orgId, email, password }` → `{ user: { userId, fullName, email, roleId, roleName, profileImageUrl, … }, org: { orgId, name, logoUrl, currency, timezone }, token, expiresAt }`; permission codes are then read from `GET /roles/{roleId}/permissions` (a member may read their own role). Token claims: `kind=user`, `org_id`, `user_id`, `role_id`.
   - `GET /api/sageant/users/me` (Bearer, members only) → `{ user, org }`. Owner-only (`OrgOnly`) endpoints: organisation me/update, roles list/create/update/delete/set permissions, all users endpoints except login/me.
 - User photo (frontend ready, API must add it): `POST /api/sageant/users/{id}/photo` (form-data `photo`, ≤2 MB png/jpg/webp, cropped to a circle in the app) and `DELETE /api/sageant/users/{id}/photo`; user responses include `profileImageUrl` (SAS link, like the org logo).

@@ -59,7 +59,18 @@ export default function TeamPage({ path }) {
 
   return (
     <AppShell
-      title={title}
+      title={
+        isNew || isEdit ? (
+          // Odoo-style breadcrumb title: "Users › Edit user" (the first part goes back to the list)
+          <span className="team-title-crumb">
+            <Link to={base}>{section.title}</Link>
+            <Icon name="chevron" className="team-title-crumb-sep" />
+            <span>{title}</span>
+          </span>
+        ) : (
+          title
+        )
+      }
       description={isNew || isEdit ? undefined : section.description}
       crumb={`Team & access · ${title}`}
       permission={section.key}
