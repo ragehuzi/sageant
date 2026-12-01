@@ -12,9 +12,17 @@ public partial class AppDbContext : DbContext
     {
     }
 
+    public virtual DbSet<Category> Categories { get; set; }
+
     public virtual DbSet<Organisation> Organisations { get; set; }
 
     public virtual DbSet<Permission> Permissions { get; set; }
+
+    public virtual DbSet<Product> Products { get; set; }
+
+    public virtual DbSet<ProductImage> ProductImages { get; set; }
+
+    public virtual DbSet<ProductVariant> ProductVariants { get; set; }
 
     public virtual DbSet<Role> Roles { get; set; }
 
@@ -25,6 +33,37 @@ public partial class AppDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasPostgresExtension("pgcrypto");
+
+        modelBuilder.Entity<Category>(entity =>
+        {
+            entity.HasKey(e => e.CategoryId).HasName("categories_pkey");
+
+            entity.ToTable("categories");
+
+            entity.HasIndex(e => new { e.OrgId, e.CategoryId }, "categories_org_id_category_id_key").IsUnique();
+
+            entity.HasIndex(e => new { e.OrgId, e.ParentCategoryId, e.CategoryName }, "categories_org_id_parent_category_id_category_name_key").IsUnique();
+
+            entity.Property(e => e.CategoryId).HasColumnName("category_id");
+            entity.Property(e => e.CategoryName)
+                .HasMaxLength(100)
+                .HasColumnName("category_name");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("created_at");
+            entity.Property(e => e.OrgId).HasColumnName("org_id");
+            entity.Property(e => e.ParentCategoryId).HasColumnName("parent_category_id");
+
+            entity.HasOne(d => d.Org).WithMany(p => p.Categories)
+                .HasForeignKey(d => d.OrgId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("categories_org_id_fkey");
+
+            entity.HasOne(d => d.CategoryNavigation).WithMany(p => p.InverseCategoryNavigation)
+                .HasPrincipalKey(p => new { p.OrgId, p.CategoryId })
+                .HasForeignKey(d => new { d.OrgId, d.ParentCategoryId })
+                .HasConstraintName("categories_org_id_parent_category_id_fkey");
+        });
 
         modelBuilder.Entity<Organisation>(entity =>
         {
@@ -78,6 +117,122 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Description)
                 .HasMaxLength(200)
                 .HasColumnName("description");
+        });
+
+        modelBuilder.Entity<Product>(entity =>
+        {
+            entity.HasKey(e => e.ProductId).HasName("products_pkey");
+
+            entity.ToTable("products");
+
+            entity.HasIndex(e => new { e.OrgId, e.ProductId }, "products_org_id_product_id_key").IsUnique();
+
+            entity.Property(e => e.ProductId).HasColumnName("product_id");
+            entity.Property(e => e.CategoryId).HasColumnName("category_id");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("created_at");
+            entity.Property(e => e.Description).HasColumnName("description");
+            entity.Property(e => e.OrgId).HasColumnName("org_id");
+            entity.Property(e => e.Specifications)
+                .HasDefaultValueSql("'{}'::jsonb")
+                .HasColumnType("jsonb")
+                .HasColumnName("specifications");
+            entity.Property(e => e.Status)
+                .HasMaxLength(20)
+                .HasDefaultValueSql("'ACTIVE'::character varying")
+                .HasColumnName("status");
+            entity.Property(e => e.Title)
+                .HasMaxLength(255)
+                .HasColumnName("title");
+            entity.Property(e => e.UpdatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("updated_at");
+
+            entity.HasOne(d => d.Org).WithMany(p => p.Products)
+                .HasForeignKey(d => d.OrgId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("products_org_id_fkey");
+
+            entity.HasOne(d => d.Category).WithMany(p => p.Products)
+                .HasPrincipalKey(p => new { p.OrgId, p.CategoryId })
+                .HasForeignKey(d => new { d.OrgId, d.CategoryId })
+                .HasConstraintName("products_org_id_category_id_fkey");
+        });
+
+        modelBuilder.Entity<ProductImage>(entity =>
+        {
+            entity.HasKey(e => e.ImageId).HasName("product_images_pkey");
+
+            entity.ToTable("product_images");
+
+            entity.HasIndex(e => e.StorageKey, "product_images_storage_key_key").IsUnique();
+
+            entity.Property(e => e.ImageId).HasColumnName("image_id");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("created_at");
+            entity.Property(e => e.IsPrimary).HasColumnName("is_primary");
+            entity.Property(e => e.OrgId).HasColumnName("org_id");
+            entity.Property(e => e.ProductId).HasColumnName("product_id");
+            entity.Property(e => e.SortOrder).HasColumnName("sort_order");
+            entity.Property(e => e.StorageKey)
+                .HasMaxLength(500)
+                .HasColumnName("storage_key");
+            entity.Property(e => e.VariantId).HasColumnName("variant_id");
+
+            entity.HasOne(d => d.Product).WithMany(p => p.ProductImages)
+                .HasPrincipalKey(p => new { p.OrgId, p.ProductId })
+                .HasForeignKey(d => new { d.OrgId, d.ProductId })
+                .HasConstraintName("product_images_org_id_product_id_fkey");
+
+            entity.HasOne(d => d.ProductVariant).WithMany(p => p.ProductImages)
+                .HasPrincipalKey(p => new { p.OrgId, p.ProductId, p.VariantId })
+                .HasForeignKey(d => new { d.OrgId, d.ProductId, d.VariantId })
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("product_images_org_id_product_id_variant_id_fkey");
+        });
+
+        modelBuilder.Entity<ProductVariant>(entity =>
+        {
+            entity.HasKey(e => e.VariantId).HasName("product_variants_pkey");
+
+            entity.ToTable("product_variants");
+
+            entity.HasIndex(e => new { e.OrgId, e.ProductId, e.VariantId }, "product_variants_org_id_product_id_variant_id_key").IsUnique();
+
+            entity.HasIndex(e => new { e.OrgId, e.Sku }, "product_variants_org_id_sku_key").IsUnique();
+
+            entity.HasIndex(e => new { e.OrgId, e.VariantId }, "product_variants_org_id_variant_id_key").IsUnique();
+
+            entity.Property(e => e.VariantId).HasColumnName("variant_id");
+            entity.Property(e => e.Attributes)
+                .HasDefaultValueSql("'{}'::jsonb")
+                .HasColumnType("jsonb")
+                .HasColumnName("attributes");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("created_at");
+            entity.Property(e => e.OrgId).HasColumnName("org_id");
+            entity.Property(e => e.Price)
+                .HasPrecision(12, 2)
+                .HasColumnName("price");
+            entity.Property(e => e.ProductId).HasColumnName("product_id");
+            entity.Property(e => e.Sku)
+                .HasMaxLength(100)
+                .HasColumnName("sku");
+            entity.Property(e => e.Title)
+                .HasMaxLength(255)
+                .HasColumnName("title");
+            entity.Property(e => e.UpdatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("updated_at");
+
+            entity.HasOne(d => d.Product).WithMany(p => p.ProductVariants)
+                .HasPrincipalKey(p => new { p.OrgId, p.ProductId })
+                .HasForeignKey(d => new { d.OrgId, d.ProductId })
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("product_variants_org_id_product_id_fkey");
         });
 
         modelBuilder.Entity<Role>(entity =>

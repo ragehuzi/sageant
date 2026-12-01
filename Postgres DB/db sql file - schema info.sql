@@ -112,3 +112,64 @@ ALTER TABLE users
 -- Example permission codes to seed later (only when an endpoint checks them):
 --   order.view, order.edit, order.delete, stock.edit, user.manage, role.manage
 -- ---------------------------------------------------------------------
+
+-- categories (tree per organisation)
+CREATE TABLE categories (
+    category_id         BIGSERIAL PRIMARY KEY,
+    org_id              BIGINT       NOT NULL REFERENCES organisations(org_id),
+    category_name       VARCHAR(100) NOT NULL,
+    parent_category_id  BIGINT,
+    created_at          TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    UNIQUE (org_id, category_id),
+    UNIQUE NULLS NOT DISTINCT (org_id, parent_category_id, category_name),
+    CHECK (parent_category_id IS NULL OR parent_category_id <> category_id),
+    FOREIGN KEY (org_id, parent_category_id) REFERENCES categories (org_id, category_id)
+);
+
+-- products
+CREATE TABLE products (
+    product_id      BIGSERIAL PRIMARY KEY,
+    org_id          BIGINT       NOT NULL REFERENCES organisations(org_id),
+    category_id     BIGINT,
+    title           VARCHAR(255) NOT NULL,
+    description     TEXT,
+    status          VARCHAR(20)  NOT NULL DEFAULT 'ACTIVE'
+                    CHECK (status IN ('ACTIVE','DRAFT','ARCHIVED')),
+    specifications  JSONB        NOT NULL DEFAULT '{}',
+    created_at      TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    UNIQUE (org_id, product_id),
+    FOREIGN KEY (org_id, category_id) REFERENCES categories (org_id, category_id)
+);
+
+-- product_variants
+CREATE TABLE product_variants (
+    variant_id           BIGSERIAL PRIMARY KEY,
+    org_id               BIGINT        NOT NULL,
+    product_id           BIGINT        NOT NULL,
+    sku                  VARCHAR(100)  NOT NULL,
+    title                VARCHAR(255),
+    price                NUMERIC(12,2) NOT NULL CHECK (price >= 0),
+    attributes           JSONB         NOT NULL DEFAULT '{}',
+    created_at           TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at           TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    UNIQUE (org_id, variant_id),
+    UNIQUE (org_id, product_id, variant_id),
+    UNIQUE (org_id, sku),
+    FOREIGN KEY (org_id, product_id) REFERENCES products (org_id, product_id)
+);
+
+CREATE TABLE product_images (
+    image_id     BIGSERIAL PRIMARY KEY,
+    org_id       BIGINT       NOT NULL,
+    product_id   BIGINT       NOT NULL,
+    variant_id   BIGINT,                         -- NULL = image of the product, set = image of that variant
+    storage_key  VARCHAR(500) NOT NULL UNIQUE,   -- path in Blob Storage
+    is_primary   BOOLEAN      NOT NULL DEFAULT FALSE,
+    sort_order   INT          NOT NULL DEFAULT 0,
+    created_at   TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    FOREIGN KEY (org_id, product_id) REFERENCES products (org_id, product_id) ON DELETE CASCADE,
+    -- the variant must belong to the same product and organisation
+    FOREIGN KEY (org_id, product_id, variant_id)
+        REFERENCES product_variants (org_id, product_id, variant_id) ON DELETE CASCADE
+);
