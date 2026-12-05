@@ -333,7 +333,7 @@ export function ShellFrame({ pending = false, children }) {
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`shell-link${path === item.to ? ' is-active' : ''}`}
+                  className={`shell-link${path === item.to || path.startsWith(`${item.to}/`) ? ' is-active' : ''}`}
                   aria-current={path === item.to ? 'page' : undefined}
                 >
                   <Icon name={item.icon} />

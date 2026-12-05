@@ -21,7 +21,11 @@ function lazyPage(load) {
 const Dashboard = lazyPage(() => import('@/features/dashboard/Dashboard.jsx'))
 const ManageOrganisation = lazyPage(() => import('@/features/organisation/ManageOrganisation.jsx'))
 const TeamPage = lazyPage(() => import('@/features/team/TeamPage.jsx'))
-const SIGNED_IN_PAGES = [Dashboard, ManageOrganisation, TeamPage]
+const OrdersPage = lazyPage(() => import('@/features/orders/OrdersPage.jsx'))
+const InventoryPage = lazyPage(() => import('@/features/inventory/InventoryPage.jsx'))
+const MessagesPage = lazyPage(() => import('@/features/messages/MessagesPage.jsx'))
+const AgentRunsPage = lazyPage(() => import('@/features/agent-runs/AgentRunsPage.jsx'))
+const SIGNED_IN_PAGES = [Dashboard, ManageOrganisation, TeamPage, OrdersPage, InventoryPage, MessagesPage, AgentRunsPage]
 
 // The route table: address -> page. Anything else shows the landing page.
 const routes = {
@@ -36,6 +40,12 @@ const routes = {
   '/team/roles': TeamPage,
   '/team/roles/new': TeamPage,
   '/team/roles/edit': TeamPage,
+  '/orders': OrdersPage,
+  '/orders/view': OrdersPage,
+  '/inventory': InventoryPage,
+  '/messages': MessagesPage,
+  '/agent-runs': AgentRunsPage,
+  '/agent-runs/view': AgentRunsPage,
 }
 
 // Links call this on hover/focus (see shared/lib/nav.jsx) to fetch the page's file early.

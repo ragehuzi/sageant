@@ -22,6 +22,11 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           secure: false, // the local .NET dev certificate is self-signed
         },
+        // The Python agent service (agents/), default http://localhost:8000.
+        '/agents': {
+          target: env.VITE_AGENTS_TARGET || 'http://localhost:8000',
+          changeOrigin: true,
+        },
       },
     },
   }

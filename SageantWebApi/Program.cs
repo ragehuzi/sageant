@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using SageantWebApi.Data;
+using SageantWebApi.Integrations;
 
 try { DotNetEnv.Env.TraversePath().Load(); }
 catch (FileNotFoundException) { }   // on Azure there is no .env file, so ignore it
@@ -17,6 +18,12 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+
+// sample data in memory for orders, stock, messages and agent runs (no tables yet)
+builder.Services.AddSingleton<SampleStore>();
+// Shopify and WhatsApp in sample mode; swap in real clients here later
+builder.Services.AddSingleton<IShopifyClient, SampleShopifyClient>();
+builder.Services.AddSingleton<IWhatsAppClient, SampleWhatsAppClient>();
 
 // JWT settings come from .env locally and from App settings on Azure
 var jwtKey = builder.Configuration["Jwt:Key"];
