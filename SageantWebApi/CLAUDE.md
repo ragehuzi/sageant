@@ -19,6 +19,9 @@ Project: .NET 10 Web API (`SageantWebApi/`) with EF Core and PostgreSQL on Azure
 - If an uncommon package is missing, install it with `dotnet add SageantWebApi package <name>`, then build to confirm.
 - Run `dotnet build SageantWebApi` after changes and tell me the result.
 
+## API docs
+- Whenever you add, change or remove an API endpoint, update `SageantWebApi/API.md` in the same task (index table, endpoint count, details). Do not wait to be asked.
+
 ## Comments
 - Write short comments in easy words.
 - One line only. No long paragraphs.

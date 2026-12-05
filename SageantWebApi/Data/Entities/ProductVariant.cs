@@ -23,6 +23,8 @@ public partial class ProductVariant
 
     public DateTime UpdatedAt { get; set; }
 
+    public virtual InventoryLevel? InventoryLevel { get; set; }
+
     public virtual Product Product { get; set; } = null!;
 
     public virtual ICollection<ProductImage> ProductImages { get; set; } = new List<ProductImage>();

@@ -7,20 +7,21 @@ How to use: read only this index, then read the section you need with `Read offs
 
 | # | Section | Line | Read this when |
 |---|---|---|---|
-| 1 | Who I am and how to work with me | L27 | always, first session |
-| 2 | The product | L44 | product, agents, scope questions |
-| 3 | Azure setup | L63 | Azure, Postgres server, firewall, costs |
-| 4 | Repository and deployment | L80 | folders, GitHub Actions, Docker |
-| 5 | Configuration and secrets | L88 | .env, App settings, Jwt keys, DB roles |
-| 6 | Code state (API) | L98 | packages, Program.cs, scaffold |
-| 7 | Organisation endpoints (signup, login, me) | L116 | auth, JWT, signup, logo upload |
-| 7a | Users, roles, permissions endpoints | L140 | users/roles/permissions CRUD |
-| 8 | Database | L168 | tables, indexes, schema files |
-| 9 | API conventions and decisions | L178 | how to write new endpoints |
-| 10 | Open items | L188 | what is left to do |
-| 11 | Session log | L201 | what changed and when |
+| 1 | Who I am and how to work with me | L28 | always, first session |
+| 2 | The product | L45 | product, agents, scope questions |
+| 3 | Azure setup | L64 | Azure, Postgres server, firewall, costs |
+| 4 | Repository and deployment | L81 | folders, GitHub Actions, Docker |
+| 5 | Configuration and secrets | L89 | .env, App settings, Jwt keys, DB roles |
+| 6 | Code state (API) | L99 | packages, Program.cs, scaffold |
+| 7 | Organisation endpoints (signup, login, me) | L117 | auth, JWT, signup, logo upload |
+| 7a | Users, roles, permissions endpoints | L141 | users/roles/permissions CRUD |
+| 7b | Categories endpoints | L169 | categories CRUD |
+| 8 | Database | L182 | tables, indexes, schema files |
+| 9 | API conventions and decisions | L192 | how to write new endpoints |
+| 10 | Open items | L202 | what is left to do |
+| 11 | Session log | L215 | what changed and when |
 
-Other rule files: `SageantWebApi/CLAUDE.md` (API working rules), `SageantFrontend/CLAUDE.md` (frontend rules).
+Other files: `SageantWebApi/API.md` (full endpoint reference: routes, bodies, responses, tokens; update it when an endpoint changes), `SageantWebApi/CLAUDE.md` (API working rules), `SageantFrontend/CLAUDE.md` (frontend rules).
 
 ---
 
@@ -103,7 +104,7 @@ Packages (`SageantWebApi.csproj`): `Azure.Storage.Blobs` 12.30.2, `BCrypt.Net-Ne
 
 `launchSettings.json`: `launchBrowser: true`, `launchUrl: "sageant"`, https `https://localhost:7232`, http `http://localhost:5131`. Swagger is Development-only and has no Bearer "Authorize" button (not built).
 
-Controllers: `OrganisationController.cs`, `RolesController.cs`, `PermissionsController.cs`, `UsersController.cs` (WeatherForecast removed).
+Controllers: `OrganisationController.cs`, `RolesController.cs`, `PermissionsController.cs`, `UsersController.cs`, `CategoriesController.cs` (WeatherForecast removed).
 
 Scaffold (database-first). Stop the app first:
 ```
@@ -165,6 +166,19 @@ Token kinds (30 Nov): org token has `kind=org` (old tokens without `kind` also c
 
 Known limits: a deactivated user's token still passes `GET permissions` until it expires. Permissions are shared, so any org can change or delete codes for everyone (user's choice, 29 Nov). Permission codes are stored but **not checked** yet. System roles can only be made with SQL. A user email may equal an organisation email (separate tables).
 
+## 7b. Categories endpoints
+
+File: `Controllers/CategoriesController.cs`, route `api/sageant/categories`. Class `[Authorize]`: GET works with org or team-member token; POST/PATCH/DELETE are `OrgOnly`. All queries filtered by token `org_id`.
+
+| Route | What it does |
+|---|---|
+| `GET categories` | flat list `{ categoryId, categoryName, parentCategoryId, productCount, createdAt }`, sorted by name; frontend builds the tree |
+| `POST categories` `{ categoryName, parentCategoryId? }` | parent must be in org; sibling name unique ignoring case (`409`); `201` |
+| `PATCH categories/{id}` | `categoryName`, `parentCategoryId`, `removeParent` (true = top level; not both). Parent cannot be itself or its own sub-category (`400`, stops cycles) |
+| `DELETE categories/{id}` | deletes the category **and all its sub-categories** in one SaveChanges; `409` if any product uses one of them; `204` |
+
+Name check is in code (`NameTaken`, case-insensitive); the DB index is exact-match only, and its 23505 error is also caught as `409`. A deactivated team member's token can still read until it expires.
+
 ## 8. Database
 
 - Source of truth: `sageant_schema_draft3.sql` (Claude Project, 16 tables: organisations, users, customers, categories, products, product_variants, product_images, inventory_levels, suppliers, purchases, purchase_items, orders, order_items, inventory_movements, messages). Multi-tenant: `org_id` on tenant tables, composite FKs `(org_id, id)`, JSONB, generated `available` in inventory_levels, partial unique indexes, `NULLS NOT DISTINCT`.
@@ -204,4 +218,4 @@ Known limits: a deactivated user's token still passes `GET permissions` until it
 - **20 Nov**: saved this file and `SageantWebApi/CLAUDE.md`. BCrypt build error fixed (4.2.0). Login changed to name + password, tested locally (200/401).
 - **20-22 Nov**: `email` column added by Huzaifa and scaffolded. Login changed to email + password (case-insensitive). JWT added (package, Program.cs, `CreateToken`, `/me`). Jwt keys added to `.env` and Azure.
 - **22-23 Nov**: Signup endpoint with optional logo upload to Blob (`Azure.Storage.Blobs`). Routes made lowercase: `/signup`, `/login`, `/me`. Discussed restricted DB role (deferred).
-- **29 Nov**: this file restructured with an index. PATCH /{id} update endpoint added. logoUrl (24 h SAS) added to login, me, PATCH. Repo now also has `SageantFrontend/`, user/role/permission entities and root SQL script. Users, roles, permissions CRUD controllers added (org token). User photo endpoints added. 30 Nov: org list, user login, users/me, token kinds + OrgOnly/UserOnly policies.
+- **29 Nov**: this file restructured with an index. PATCH /{id} update endpoint added. logoUrl (24 h SAS) added to login, me, PATCH. Repo now also has `SageantFrontend/`, user/role/permission entities and root SQL script. Users, roles, permissions CRUD controllers added (org token). User photo endpoints added. 30 Nov: org list, user login, users/me, token kinds + OrgOnly/UserOnly policies. 2 Dec: Categories CRUD controller.

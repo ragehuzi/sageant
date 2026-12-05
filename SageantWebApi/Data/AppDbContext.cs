@@ -14,6 +14,8 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<Category> Categories { get; set; }
 
+    public virtual DbSet<InventoryLevel> InventoryLevels { get; set; }
+
     public virtual DbSet<Organisation> Organisations { get; set; }
 
     public virtual DbSet<Permission> Permissions { get; set; }
@@ -63,6 +65,30 @@ public partial class AppDbContext : DbContext
                 .HasPrincipalKey(p => new { p.OrgId, p.CategoryId })
                 .HasForeignKey(d => new { d.OrgId, d.ParentCategoryId })
                 .HasConstraintName("categories_org_id_parent_category_id_fkey");
+        });
+
+        modelBuilder.Entity<InventoryLevel>(entity =>
+        {
+            entity.HasKey(e => new { e.OrgId, e.VariantId }).HasName("inventory_levels_pkey");
+
+            entity.ToTable("inventory_levels");
+
+            entity.Property(e => e.OrgId).HasColumnName("org_id");
+            entity.Property(e => e.VariantId).HasColumnName("variant_id");
+            entity.Property(e => e.Available)
+                .HasComputedColumnSql("(on_hand - reserved)", true)
+                .HasColumnName("available");
+            entity.Property(e => e.OnHand).HasColumnName("on_hand");
+            entity.Property(e => e.Reserved).HasColumnName("reserved");
+            entity.Property(e => e.UpdatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("updated_at");
+
+            entity.HasOne(d => d.ProductVariant).WithOne(p => p.InventoryLevel)
+                .HasPrincipalKey<ProductVariant>(p => new { p.OrgId, p.VariantId })
+                .HasForeignKey<InventoryLevel>(d => new { d.OrgId, d.VariantId })
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("inventory_levels_org_id_variant_id_fkey");
         });
 
         modelBuilder.Entity<Organisation>(entity =>
