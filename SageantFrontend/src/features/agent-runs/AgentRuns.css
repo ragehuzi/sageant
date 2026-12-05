@@ -1,0 +1,172 @@
+/* Agent runs list and run page (runs-). Tokens only. */
+
+.runs-request {
+  max-width: 26rem;
+}
+
+.runs-summary {
+  max-width: 26rem;
+}
+
+.runs-head {
+  margin-bottom: 1.25rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.75rem;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--mint-soft) 55%, var(--white)), var(--white) 70%);
+}
+
+.runs-head-request {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 650;
+  line-height: 1.4;
+  color: var(--teal);
+  overflow-wrap: anywhere;
+}
+
+.runs-head-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 1rem;
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--slate);
+}
+
+.runs-head-summary {
+  max-width: 70ch;
+  margin: 0.75rem 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--teal);
+}
+
+.runs-head-cta {
+  margin-top: 0.875rem;
+}
+
+.runs-note {
+  font-size: 0.8125rem;
+  color: var(--slate);
+}
+
+/* Steps: a numbered timeline joined by a thin line */
+.runs-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.runs-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 0.75rem;
+  padding-bottom: 1rem;
+}
+
+.runs-step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 2rem;
+  bottom: 0;
+  left: calc(1rem - 0.5px);
+  width: 1px;
+  background: var(--line-strong);
+}
+
+.runs-step-no {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--mint-soft);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--teal);
+  font-variant-numeric: tabular-nums;
+}
+
+.runs-step--error .runs-step-no {
+  background: color-mix(in srgb, var(--rose) 14%, var(--white));
+  color: var(--rose-ink);
+}
+
+.runs-step-body {
+  min-width: 0;
+  padding-top: 0.25rem;
+}
+
+.runs-step-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+  font-size: 0.9375rem;
+  color: var(--teal);
+}
+
+.runs-step-line code {
+  padding: 0.0625rem 0.4375rem;
+  border-radius: 0.375rem;
+  background: var(--tint);
+  font-size: 0.8125rem;
+  color: var(--teal);
+}
+
+.runs-step-ms {
+  font-size: 0.8125rem;
+  color: var(--slate);
+  font-variant-numeric: tabular-nums;
+}
+
+.runs-step-details {
+  margin-top: 0.375rem;
+}
+
+.runs-step-details summary {
+  width: fit-content;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--jade-strong);
+  cursor: pointer;
+}
+
+.runs-step-details summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 0.25rem;
+}
+
+.runs-json {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.runs-json span {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--slate);
+}
+
+.runs-json pre {
+  max-height: 16rem;
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--teal);
+}

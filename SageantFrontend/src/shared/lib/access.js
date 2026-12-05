@@ -22,11 +22,11 @@ const ALL = ACTIONS
 // `soon` marks a page that isn't built yet (shown disabled). The dashboard is home: everyone has it.
 export const MENU = [
   { key: 'dashboard', to: '/dashboard', label: 'Dashboard', icon: 'dashboard', everyone: true },
-  { key: 'orders', label: 'Orders', icon: 'orders', actions: ALL, soon: true },
-  { key: 'inventory', label: 'Inventory', icon: 'inventory', actions: ALL, soon: true },
+  { key: 'orders', to: '/orders', label: 'Orders', icon: 'orders', actions: ALL },
+  { key: 'inventory', to: '/inventory', label: 'Inventory', icon: 'inventory', actions: ALL },
   { key: 'customers', label: 'Customers', icon: 'customers', actions: ALL, soon: true },
-  { key: 'messages', label: 'Messages', icon: 'messages', actions: ALL, soon: true },
-  { key: 'agent_runs', label: 'Agent runs', icon: 'agents', actions: ['read'], soon: true },
+  { key: 'messages', to: '/messages', label: 'Messages', icon: 'messages', actions: ALL },
+  { key: 'agent_runs', to: '/agent-runs', label: 'Agent runs', icon: 'agents', actions: ['read'] },
 ]
 
 // Settings pages (account menu, top right). Same rules as MENU.

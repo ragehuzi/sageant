@@ -151,6 +151,31 @@ const PATHS = {
       <path d="M12 16.5v4" />
     </>
   ),
+  alert: (
+    <>
+      <path d="M12 4 21 19.5H3z" />
+      <path d="M12 10v4.25M12 17v.01" />
+    </>
+  ),
+  send: (
+    <>
+      <path d="M20.5 3.5 3.5 10.5l7 3 3 7z" />
+      <path d="M20.5 3.5 10.5 13.5" />
+    </>
+  ),
+  refresh: (
+    <>
+      <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
+      <path d="M19.5 4v4h-4" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
+  play: <path d="M7.5 5v14l11-7z" />,
 }
 
 export default function Icon({ name, className = '' }) {
