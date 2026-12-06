@@ -22,12 +22,12 @@ const ALL = ACTIONS
 // `soon` marks a page that isn't built yet (shown disabled). The dashboard is home: everyone has it.
 export const MENU = [
   { key: 'dashboard', to: '/dashboard', label: 'Dashboard', icon: 'dashboard', everyone: true },
-  { key: 'orders', label: 'Orders', icon: 'orders', actions: ALL, soon: true },
+  { key: 'orders', to: '/orders', label: 'Orders', icon: 'orders', actions: ALL },
   { key: 'inventory', to: '/inventory/products', label: 'Inventory', icon: 'inventory', actions: ALL },
   // The Shopify connection holds the store's secret, and the API lets only the organisation owner reach it,
   // so this menu is for owners only (`ownerOnly`): no role permissions, not on the Access page.
   { key: 'shopify', to: '/shopify', label: 'Shopify', icon: 'store', actions: ['read', 'create', 'update'], ownerOnly: true },
-  { key: 'customers', label: 'Customers', icon: 'customers', actions: ALL, soon: true },
+  { key: 'customers', to: '/customers', label: 'Customers', icon: 'customers', actions: ALL },
   { key: 'messages', label: 'Messages', icon: 'messages', actions: ALL, soon: true },
   { key: 'agent_runs', label: 'Agent runs', icon: 'agents', actions: ['read'], soon: true },
 ]

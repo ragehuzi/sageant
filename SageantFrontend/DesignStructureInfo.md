@@ -200,3 +200,11 @@ Then add one line to the route table in `src/app/App.jsx`: `'/orders': OrdersPag
 - Menu: `shopify` in `MENU` with `ownerOnly: true`: shown only to the organisation owner (the API refuses team members), so it has no role permissions and is not on the Access page.
 - UI states: loading skeleton, "Connect your Shopify store" intro (what you need) -> form (store address, API version, client ID, client secret) -> read-only overview with an "Edit connection" button. The secret is dropped in `getIntegration()` and never shown; when editing, leaving it blank keeps the saved one. Store address is normalised to `name.myshopify.com`; API version is `YYYY-MM`.
 - The API keeps the secret as plain text for now (see API.md), so the form says only that Sageant keeps it to read orders.
+
+
+## Orders (`/orders`) and Customers (`/customers`)
+- Orders use the real API: `GET /orders` (pages joined into one cached list), `GET/PATCH/DELETE /orders/{id}`, `POST /orders`, `POST /orders/{id}/items`, `PATCH/DELETE /order-items/{id}`. The server calculates totals; the form shows the same maths (integer cents) for preview only.
+- Stages: a new order is PENDING. Buttons move it: Confirm order -> Mark completed / Report shortage / Cancel. From CONFIRMED the order has an Invoice view (Order | Invoice switch, print or save as PDF). Items lock on COMPLETED/CANCELLED; delete only PENDING/CANCELLED. Stage buttons need the form saved first.
+- Items: new order keeps lines in the form (sent with POST /orders); an existing order saves each line change at once and applies the returned `orderTotals` to the cache. Order discount is an amount in the order currency.
+- Customers: the API has NO customers endpoints yet. `features/customers/api.js` documents the assumed contract (`GET/POST /customers`, `PATCH /customers/{id}`, remove* flags). The order form falls back to guest orders if the list is missing.
+- Permissions: `orders.*` and `customers.*` codes must exist in the DB (pgAdmin).

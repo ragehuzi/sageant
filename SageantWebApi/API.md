@@ -1,6 +1,6 @@
 # Sageant API
 
-Last updated: 7 Dec 2026. 54 endpoints. This file lists what the code does today (read from `Controllers/`).
+Last updated: 7 Dec 2026. 55 endpoints. This file lists what the code does today (read from `Controllers/`).
 
 - **Local:** `https://localhost:7232` or `http://localhost:5131` (Swagger UI: `/sageant`, Development only)
 - **Azure:** `https://sageant-api-gfeyeddhhsbcdvcr.eastasia-01.azurewebsites.net`
@@ -136,6 +136,13 @@ Code: [Controllers/ShopifyIntegrationController.cs](Controllers/ShopifyIntegrati
 | 52 | GET | [/shopify-integration](#shop-get) | org | Get the org's Shopify connection |
 | 53 | POST | [/shopify-integration](#shop-create) | org | Connect a Shopify store (one per org) |
 | 54 | PATCH | [/shopify-integration](#shop-patch) | org | Update the connection (only fields sent) |
+
+### Inventory
+Code: [Controllers/InventoryController.cs](Controllers/InventoryController.cs)
+
+| # | Method | Route | Auth | What it does |
+|---|---|---|---|---|
+| 55 | PATCH | [/variants/{variantId}/stock](#inv-patch) | org | Set stock of a variant (creates the row if missing) |
 
 ---
 
@@ -1212,3 +1219,22 @@ Send only the fields to change: `shopDomain`, `apiVersion`, `clientId`, `clientS
 **Response `200`:** same as GET but without `clientId` and `clientSecret`
 
 **Errors:** `400` (bad input, nothing to update), `404` no integration yet, `409` shop domain used by another org
+
+---
+
+## Inventory
+
+<a id="inv-patch"></a>
+### 55. PATCH /variants/{variantId}/stock
+
+Send only the fields to change. If the variant has no stock row yet, one is created (missing fields start at 0). `available` is `onHand - reserved`, worked out by the database. Org token only.
+
+| Field | Rule |
+|---|---|
+| onHand | whole number, 0 or more |
+| reserved | whole number, 0 or more |
+| costPrice | 0 to 9999999999.99 |
+
+**Response `200`:** `{ "variantId": 7, "onHand": 50, "reserved": 0, "available": 50, "costPrice": 3600.00, "updatedAt": "..." }`
+
+**Errors:** `400` (bad input, nothing to update), `404` variant not found

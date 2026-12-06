@@ -1,0 +1,168 @@
+/* Customers. Class names start with cus- (all CSS is global). */
+
+.cus-toolbar-start {
+  flex: 1 1 18rem;
+  max-width: 26rem;
+}
+
+.cus-toolbar-start .ui-search {
+  width: 100%;
+}
+
+.cus-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* ---------- Initials badge ---------- */
+.cus-initials {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--mint-soft);
+  color: var(--teal);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.cus-initials--md {
+  width: 2.25rem;
+  height: 2.25rem;
+  font-size: 0.8125rem;
+}
+
+.cus-initials--xl {
+  width: 4rem;
+  height: 4rem;
+  font-size: 1.25rem;
+}
+
+/* ---------- List ---------- */
+.cus-lrow {
+  min-height: 3.5rem;
+}
+
+.cus-rows .ui-lrow {
+  animation: cus-row-in 0.22s var(--ease) backwards;
+}
+
+.cus-rows .ui-lrow:nth-child(1) { animation-delay: 0ms; }
+.cus-rows .ui-lrow:nth-child(2) { animation-delay: 18ms; }
+.cus-rows .ui-lrow:nth-child(3) { animation-delay: 36ms; }
+.cus-rows .ui-lrow:nth-child(4) { animation-delay: 54ms; }
+.cus-rows .ui-lrow:nth-child(5) { animation-delay: 72ms; }
+.cus-rows .ui-lrow:nth-child(6) { animation-delay: 90ms; }
+
+/* The row with an open "⋮" menu sits above the rows after it */
+.cus-rows .ui-lrow:has(.ui-more-btn[aria-expanded='true']) {
+  position: relative;
+  z-index: 3;
+}
+
+@keyframes cus-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.cus-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cus-plain {
+  color: inherit;
+  text-decoration: none;
+}
+
+.cus-plain:hover {
+  color: var(--jade-strong);
+  text-decoration: underline;
+}
+
+.cus-none {
+  color: var(--slate);
+  opacity: 0.75;
+}
+
+.cus-lrow .ui-lrow-actions {
+  justify-content: flex-end;
+}
+
+.cus-more {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 0.25rem 0;
+}
+
+/* ---------- Form view ---------- */
+.cus-record {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.cus-record-side {
+  min-width: 0;
+}
+
+.cus-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cus-rows .ui-lrow {
+    animation: none;
+  }
+}
+
+/* ---------- Phones and tablets ---------- */
+@media (max-width: 900px) {
+  .cus-lrow {
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  }
+
+  .cus-lrow > .ui-lrow-text {
+    grid-column: 2 / -1;
+  }
+
+  .cus-lrow > .ui-lrow-actions {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .cus-toolbar-start {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .cus-record {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .cus-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .cus-actions .btn {
+    width: 100%;
+  }
+}

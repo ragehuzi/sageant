@@ -135,7 +135,9 @@ src/
 │   ├── team/            TeamPage (/team/users, /team/roles), UsersTab, UserEditor, RolesTab, RoleEditor (role name + access matrix), parts.jsx, api.js
 │   ├── inventory/       InventoryPage (/inventory/products|variants|categories, each with /new and /edit), ProductsTab, VariantsTab, CategoriesTab (+ sub-window), ProductEditor (details, dynamic specifications, images, variants), VariantForm (page + sub-window), ImageManager (max 5, primary), PairsEditor (dynamic JSONB rows), store.js (keeps list + record caches in step), api.js
 │   ├── shopify/         ShopifyPage (/shopify: connect intro, connect/edit form, read-only overview), api.js (GET/POST/PATCH /shopify-integration), domain.js (store address helpers). Owner-only menu (`ownerOnly` in access.js)
-│   └── orders/, customers/ ...   (later, same shape)
+│   ├── orders/          OrdersPage (/orders, /orders/new, /orders/edit?id=), OrdersTab (list + status filter), OrderEditor (customer, payment, shipping address, items, totals, stage buttons), LineItems, Invoice (shown from CONFIRMED, print/PDF), money.js (integer-cents maths), api.js, store.js
+│   ├── customers/       CustomersPage (/customers, /new, /edit?id=), CustomersTab, CustomerEditor, api.js (assumed contract: the server has no customers endpoints yet)
+│   └── messages/, agent_runs/ ...   (later, same shape)
 └── shared/
     ├── components/      ui/ (UiParts: list rows, ⋮ menu, search, skeletons, flash; Dialog sub-window; ui.css), Header, Footer, Icon, OrgAvatar, Leaves, ImageCropper (square logo crop), app-shell/ (sidebar + top bar with notifications and org menu), form/ (FormParts, SearchSelect: dropdown with search)
     ├── lib/             cache.js (useQuery, setQueryData, invalidate, prefetch: remembered API data), http.js (the only fetch), session.js (useSession, updateSession, authHeader), organisation.js (refreshSession: GET /organisation/me or /users/me, run by the shell), access.js (RBAC registry: MENU, SETTINGS_MENU, ACCESS_MENUS, can(session, key, action), isOwner), userSession.js, nav.jsx, validate.js, format.js

@@ -719,3 +719,20 @@
     min-height: 2.75rem;
   }
 }
+
+/* ---------- Two-column form grid (one column on phones) ---------- */
+.ui-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1rem;
+}
+
+.ui-grid2 > .is-wide {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 900px) {
+  .ui-grid2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
