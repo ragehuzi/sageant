@@ -1,6 +1,6 @@
 # Sageant API
 
-Last updated: 7 Dec 2026. 60 endpoints. This file lists what the code does today (read from `Controllers/`).
+Last updated: 7 Dec 2026. 64 endpoints. This file lists what the code does today (read from `Controllers/` and `Integrations/`).
 
 - **Local:** `https://localhost:7232` or `http://localhost:5131` (Swagger UI: `/sageant`, Development only)
 - **Azure:** `https://sageant-api-gfeyeddhhsbcdvcr.eastasia-01.azurewebsites.net`
@@ -155,6 +155,16 @@ Code: [Controllers/CustomersController.cs](Controllers/CustomersController.cs)
 | 59 | PATCH | [/customers/{id}](#cus-patch) | org/user | Update a customer (only fields sent) |
 | 60 | DELETE | [/customers/{id}](#cus-delete) | org/user | Delete a customer with no orders |
 
+### Shopify (connect and orders)
+Code: [Integrations/Shopify/ShopifyController.cs](Integrations/Shopify/ShopifyController.cs), Shopify calls in [Integrations/Shopify/ShopifyClient.cs](Integrations/Shopify/ShopifyClient.cs)
+
+| # | Method | Route | Auth | What it does |
+|---|---|---|---|---|
+| 61 | POST | [/shopify/connect](#shopify-connect) | org | Test the store's keys with Shopify, then save them |
+| 62 | GET | [/shopify/status](#shopify-status) | org | Is a store connected (domain and status only) |
+| 63 | GET | [/shopify/orders](#shopify-orders) | org | Latest 20 orders, read live from Shopify |
+| 64 | DELETE | [/shopify/disconnect](#shopify-disconnect) | org | Delete the connection and its cached token |
+
 ---
 
 ## Common rules
@@ -186,7 +196,7 @@ Permission codes are stored but **not checked yet**. A team member's token can o
 | 403 | A user token on an org-only route, or a token for another org's id | no body |
 | 404 | Row not found in your org | `{ "message": "... not found." }` |
 | 409 | Duplicate or blocked by related data | `{ "message": "..." }` |
-| 502 | Image upload to Blob Storage failed | `{ "message": "..." }` |
+| 502 | Image upload to Blob Storage failed, or Shopify could not be reached / refused the request | `{ "message": "..." }` |
 
 ### Images
 - Images are stored in a private Blob container. The database keeps only the path (`...StorageKey`).
@@ -1304,3 +1314,71 @@ Send only the fields to change (same rules as POST). To clear a field send its f
 ### 60. DELETE /customers/{id}
 
 **Response `204`**. **Errors:** `404`, `409` the customer has orders
+
+---
+
+## Shopify (connect and orders)
+
+Code lives in its own folder, `Integrations/Shopify/`. Org token only; the org always comes from the token. One connection per organisation (same `shopify_integrations` row as the group above). These endpoints never return the client secret or a Shopify token, and never log them. The secret is still stored as plain text (`TODO: encrypt`). Tokens come from Shopify's client credentials grant and are cached in memory per org until 5 minutes before they expire.
+
+<a id="shopify-connect"></a>
+### 61. POST /shopify/connect
+
+| Field | Rule |
+|---|---|
+| shopDomain | required, max 255, must look like `my-store.myshopify.com` (saved in lower case) |
+| clientId | required, max 255 |
+| clientSecret | required, max 255 |
+
+The API first asks Shopify for a token with these keys, and saves only if Shopify accepts them. If the org is already connected, the saved keys are replaced; status is set to `ACTIVE`. A new row gets `apiVersion` `2026-10`; an existing row keeps its version.
+
+**Response `200`:** `{ "connected": true, "shopDomain": "my-store.myshopify.com", "status": "ACTIVE" }`
+
+**Errors:** `400` bad input or Shopify refused the keys, `409` the store is connected to another organisation, `502` Shopify could not be reached
+
+---
+
+<a id="shopify-status"></a>
+### 62. GET /shopify/status
+
+**Response `200`:** `{ "connected": true, "shopDomain": "my-store.myshopify.com", "status": "ACTIVE" }`, or `{ "connected": false, "shopDomain": null, "status": null }`
+
+---
+
+<a id="shopify-orders"></a>
+### 63. GET /shopify/orders
+
+The 20 newest orders, read live from Shopify's Admin GraphQL API. Nothing is saved.
+
+**Response `200`:**
+```json
+[
+  {
+    "id": "gid://shopify/Order/1234567890",
+    "orderNumber": "#1001",
+    "createdAt": "2026-12-07T10:15:00Z",
+    "total": 4500.00,
+    "currency": "PKR",
+    "paymentStatus": "PAID",
+    "fulfillmentStatus": "UNFULFILLED",
+    "customerName": "Ali Khan",
+    "items": [ { "title": "Blue shirt", "sku": "SH-BL-M", "quantity": 2 } ]
+  }
+]
+```
+`customerName` is `null` when the Shopify app is not allowed to read customer data; the orders still come back. `sku` and `paymentStatus` can also be `null`.
+
+If Shopify refuses the saved keys, the status is set to `ERROR`; the next successful read sets it back to `ACTIVE`.
+
+**Errors:** `409` Shopify is not connected, or the connection is `DISABLED`; `502` Shopify could not be reached, refused the keys, or refused the query (the message says which)
+
+---
+
+<a id="shopify-disconnect"></a>
+### 64. DELETE /shopify/disconnect
+
+Deletes the org's `shopify_integrations` row and its cached token.
+
+**Response `204`**
+
+**Errors:** `404` Shopify is not connected
