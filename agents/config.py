@@ -27,6 +27,9 @@ LLM_API_KEY = os.getenv("LLM_API_KEY") or _need("HF_TOKEN")
 # Optional: an OpenAI-style address called directly (e.g. https://api.groq.com/openai/v1).
 # When set, HF_PROVIDER is not used and HF_MODEL is that provider's own model name.
 LLM_BASE_URL = os.getenv("LLM_BASE_URL") or None
+
+# Longest reply per LLM call, in tokens (keeps under free-tier per-minute limits)
+LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "700"))
 SAGEANT_BASE_URL = _need("SAGEANT_BASE_URL").rstrip("/")
 
 # false only for the local .NET dev certificate

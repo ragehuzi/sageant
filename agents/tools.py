@@ -29,7 +29,7 @@ TOOLS = [
                     "paymentStatus": {"type": "string", "enum": sorted(PAYMENT_STATUS)},
                     "customerId": {"type": "integer"},
                     "page": {"type": "integer", "description": "1 or more"},
-                    "pageSize": {"type": "integer", "description": "1 to 50"},
+                    "pageSize": {"type": "integer", "description": "1 to 50, default 10"},
                 },
             },
         },
@@ -98,7 +98,7 @@ TOOLS = [
                     "inStock": {"type": "boolean"},
                     "outOfStock": {"type": "boolean"},
                     "page": {"type": "integer", "description": "1 or more"},
-                    "pageSize": {"type": "integer", "description": "1 to 50"},
+                    "pageSize": {"type": "integer", "description": "1 to 50, default 10"},
                     "sortBy": {"type": "string", "enum": sorted(SORT_BY)},
                     "sortDir": {"type": "string", "enum": sorted(SORT_DIR)},
                 },
@@ -210,6 +210,36 @@ def _check_list_products(args):
         raise ValueError("sortDir must be asc or desc")
 
 
+# Default page size when the LLM does not ask for one (keeps the prompt small)
+DEFAULT_PAGE_SIZE = 10
+
+
+def _slim(name, body):
+    # Keep only what the LLM needs; drops image links, descriptions and specifications
+    if name == "list_products" and isinstance(body, dict) and isinstance(body.get("items"), list):
+        items = []
+        for p in body["items"]:
+            items.append({
+                "productId": p.get("productId"),
+                "title": p.get("title"),
+                "status": p.get("status"),
+                "categoryId": p.get("categoryId"),
+                "variants": [
+                    {
+                        "variantId": v.get("variantId"),
+                        "sku": v.get("sku"),
+                        "title": v.get("title"),
+                        "price": v.get("price"),
+                        "attributes": v.get("attributes"),
+                        "available": (v.get("stock") or {}).get("available"),
+                    }
+                    for v in p.get("variants") or []
+                ],
+            })
+        return {**body, "items": items}
+    return body
+
+
 def _mask(text):
     # Hide phone numbers in logs
     return re.sub(r"\+?\d[\d\s-]{7,}\d", "***", text)
@@ -228,6 +258,7 @@ def run_tool(name, arguments, token):
             raise ValueError("arguments must be a JSON object")
         if name == "list_orders":
             _check_list_orders(args)
+            args.setdefault("pageSize", DEFAULT_PAGE_SIZE)
             status, body = sageant_api.list_orders(token, args)
         elif name == "get_order":
             _check_get_order(args)
@@ -237,6 +268,7 @@ def run_tool(name, arguments, token):
             status, body = sageant_api.create_order(token, args)
         elif name == "list_products":
             _check_list_products(args)
+            args.setdefault("pageSize", DEFAULT_PAGE_SIZE)
             status, body = sageant_api.list_products(token, args)
         else:
             raise ValueError(f"Unknown tool {name}")
@@ -248,4 +280,4 @@ def run_tool(name, arguments, token):
     if status == 401:
         raise AuthExpired()
     # Real API status and message go back to the LLM, not hidden
-    return json.dumps({"status": status, "body": body}, default=str)
+    return json.dumps({"status": status, "body": _slim(name, body)}, default=str, separators=(",", ":"))

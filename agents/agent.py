@@ -34,7 +34,9 @@ def ask(messages, token):
     chat = [{"role": "system", "content": SYSTEM_PROMPT}] + list(messages)
 
     for _ in range(MAX_STEPS):
-        out = _client.chat_completion(chat, model=_model, tools=TOOLS, tool_choice="auto")
+        out = _client.chat_completion(
+            chat, model=_model, tools=TOOLS, tool_choice="auto", max_tokens=config.LLM_MAX_TOKENS
+        )
         msg = out.choices[0].message
 
         # No tool call means this is the final answer
