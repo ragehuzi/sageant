@@ -22,8 +22,8 @@ const ALL = ACTIONS
 // `soon` marks a page that isn't built yet (shown disabled). The dashboard is home: everyone has it.
 export const MENU = [
   { key: 'dashboard', to: '/dashboard', label: 'Dashboard', icon: 'dashboard', everyone: true },
-  { key: 'orders', to: '/orders', label: 'Orders', icon: 'orders', actions: ALL },
-  { key: 'inventory', to: '/inventory', label: 'Inventory', icon: 'inventory', actions: ALL },
+  { key: 'orders', label: 'Orders', icon: 'orders', actions: ALL, soon: true },
+  { key: 'inventory', to: '/inventory/products', label: 'Inventory', icon: 'inventory', actions: ALL },
   { key: 'customers', label: 'Customers', icon: 'customers', actions: ALL, soon: true },
   { key: 'messages', to: '/messages', label: 'Messages', icon: 'messages', actions: ALL },
   { key: 'agent_runs', to: '/agent-runs', label: 'Agent runs', icon: 'agents', actions: ['read'] },

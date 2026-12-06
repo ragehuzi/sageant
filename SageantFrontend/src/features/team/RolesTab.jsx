@@ -6,16 +6,8 @@ import { useSession } from '@/shared/lib/session.js'
 import { can, summarise } from '@/shared/lib/access.js'
 import { getQueryData, setQueryData, useQuery } from '@/shared/lib/cache.js'
 import { deleteRole, getRole, listRoles, roleKey, ROLES_KEY } from './api.js'
-import {
-  ConfirmButton,
-  ListColumns,
-  ListHeader,
-  ListState,
-  matches,
-  openRow,
-  RowsSkeleton,
-  takeFlash,
-} from './parts.jsx'
+import { ConfirmButton, ListColumns, ListHeader, ListState, RowsSkeleton } from '@/shared/components/ui/UiParts.jsx'
+import { matches, openRow, takeFlash } from '@/shared/components/ui/uiHelpers.js'
 
 const MENUS_SHOWN = 4
 
@@ -41,11 +33,11 @@ function RoleRow({ role, canEdit, canDelete, onDeleted }) {
   }
 
   return (
-    <li className={`team-lrow${opens ? '' : ' is-static'}`} onClick={opens ? openRow(to) : undefined}>
+    <li className={`ui-lrow${opens ? '' : ' is-static'}`} onClick={opens ? openRow(to) : undefined}>
       <span className="team-role-mark" aria-hidden="true">
         <Icon name="shield" />
       </span>
-      <div className="team-lrow-title">
+      <div className="ui-lrow-title">
         <h3>
           {opens ? <Link to={to}>{role.roleName}</Link> : <span>{role.roleName}</span>}
           {role.isSystem && <span className="team-badge">System</span>}
@@ -55,16 +47,16 @@ function RoleRow({ role, canEdit, canDelete, onDeleted }) {
         </span>
       </div>
 
-      <div className="team-lrow-body">
+      <div className="ui-lrow-body">
         {access === undefined ? (
-          <div className="team-sk-chips" aria-label="Loading access">
+          <div className="ui-sk-chips" aria-label="Loading access">
             <span className="skeleton" style={{ width: '5.5rem', height: '1.75rem' }} />
             <span className="skeleton" style={{ width: '6.5rem', height: '1.75rem' }} />
           </div>
         ) : access === null ? (
-          <p className="team-muted">Couldn’t load its access.</p>
+          <p className="ui-muted">Couldn’t load its access.</p>
         ) : role.isSystem ? (
-          <p className="team-lrow-text">Full access</p>
+          <p className="ui-lrow-text">Full access</p>
         ) : access.length ? (
           <ul className="team-access-sum" aria-label={`Access of ${role.roleName}`}>
             {access.slice(0, MENUS_SHOWN).map((a) => (
@@ -77,13 +69,13 @@ function RoleRow({ role, canEdit, canDelete, onDeleted }) {
             {access.length > MENUS_SHOWN && <li className="team-access-more">+{access.length - MENUS_SHOWN} more</li>}
           </ul>
         ) : (
-          <p className="team-muted">No access yet (dashboard only)</p>
+          <p className="ui-muted">No access yet (dashboard only)</p>
         )}
       </div>
 
-      <div className="team-lrow-actions">
+      <div className="ui-lrow-actions">
         {canEdit && (
-          <Link to={to} className="team-link-btn">
+          <Link to={to} className="ui-link-btn">
             {role.isSystem ? 'View' : 'Edit access'}
           </Link>
         )}
@@ -138,9 +130,9 @@ export default function RolesTab() {
         emptyTitle={query ? 'No role matches that' : 'No roles yet'}
         emptyText={query ? 'Try another name.' : 'Create your first role, for example Manager or Cashier.'}
       >
-        <div className="team-ltable">
+        <div className="ui-ltable">
           <ListColumns columns={['Role', 'Access', '']} />
-          <ul className="team-lrows">
+          <ul className="ui-lrows">
             {shown.map((role) => (
               <RoleRow
                 key={role.roleId}

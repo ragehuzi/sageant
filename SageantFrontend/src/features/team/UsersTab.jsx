@@ -7,7 +7,9 @@ import { useSession } from '@/shared/lib/session.js'
 import { can } from '@/shared/lib/access.js'
 import { setQueryData, useQuery } from '@/shared/lib/cache.js'
 import { listUsers, updateUser, userKey, USERS_KEY } from './api.js'
-import { formatDate, ListHeader, ListState, matches, MoreMenu, takeFlash, UserCardsSkeleton } from './parts.jsx'
+import { ListHeader, ListState, MoreMenu } from '@/shared/components/ui/UiParts.jsx'
+import { formatDate, matches, takeFlash } from '@/shared/components/ui/uiHelpers.js'
+import { UserCardsSkeleton } from './parts.jsx'
 
 // One user as a profile card: photo, name, role, email, contact number and status.
 // The photo shows when the API sends `profileImageUrl`; otherwise their initials.

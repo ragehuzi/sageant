@@ -17,7 +17,8 @@ import {
   ROLES_KEY,
   setRolePermissions,
 } from './api.js'
-import { ConfirmButton, FormSkeleton, RowsSkeleton, setFlash } from './parts.jsx'
+import { ConfirmButton, FormSkeleton, RowsSkeleton } from '@/shared/components/ui/UiParts.jsx'
+import { setFlash } from '@/shared/components/ui/uiHelpers.js'
 
 const MAX_NAME = 50 // roles.role_name VARCHAR(50) NOT NULL, unique per organisation
 
@@ -159,7 +160,7 @@ export default function RoleEditor({ roleId }) {
   if (loadError) {
     return (
       <div className="team-tab">
-        <div className="team-state team-state--error" role="alert">
+        <div className="ui-state ui-state--error" role="alert">
           <p>{loadError}</p>
           <button type="button" className="btn btn-outline btn-small" onClick={() => window.location.reload()}>
             Try again
@@ -205,16 +206,16 @@ export default function RoleEditor({ roleId }) {
             )}
           </Field>
           {editing && (
-            <p className="team-muted">
+            <p className="ui-muted">
               {users} {users === 1 ? 'person has' : 'people have'} this role.
             </p>
           )}
         </div>
 
         <section aria-labelledby="access-title">
-          <div className="team-fsec-wrap">
-            <h2 id="access-title" className="team-fsec">Access</h2>
-            <p className="team-muted">
+          <div className="ui-fsec-wrap">
+            <h2 id="access-title" className="ui-fsec">Access</h2>
+            <p className="ui-muted">
               {locked
                 ? 'This is a system role with full access. It can’t be changed.'
                 : 'Tick what people with this role can do on each menu. Read shows the menu; Create, Update and Delete need Read.'}
@@ -307,7 +308,7 @@ export default function RoleEditor({ roleId }) {
           </div>
 
           {extraIds.length > 0 && (
-            <p className="team-muted team-access-extra">
+            <p className="ui-muted team-access-extra">
               This role also has {extraIds.length} older {extraIds.length === 1 ? 'permission' : 'permissions'} that
               no menu uses. {extraIds.length === 1 ? 'It stays as it is.' : 'They stay as they are.'}
             </p>
@@ -315,7 +316,7 @@ export default function RoleEditor({ roleId }) {
         </section>
 
         <Notice kind="error">{error}</Notice>
-        <div className="team-row-actions team-row-actions--start">
+        <div className="ui-row-actions ui-row-actions--start">
           {!locked && (
             <button type="submit" className="btn btn-primary" disabled={saving}>
               {saving ? <Busy>Saving</Busy> : editing ? 'Save changes' : 'Create role'}

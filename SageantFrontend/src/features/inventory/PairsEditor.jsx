@@ -1,0 +1,111 @@
+import { useId, useRef } from 'react'
+import Icon from '@/shared/components/Icon.jsx'
+import { newRow } from './pairs.js'
+
+// A dynamic list of "header → detail" pairs, stored by the API as a JSON object.
+// Used for product specifications (Ram → 16 GB DDR4) and variant attributes (Colour → Black).
+// The parent keeps `rows` ([{ id, key, value }]) and passes `onChange`.
+
+export default function PairsEditor({
+  rows,
+  onChange,
+  noun = 'row',
+  keyLabel = 'Header',
+  valueLabel = 'Detail',
+  keyPlaceholder,
+  valuePlaceholder,
+  addLabel = 'Add row',
+  emptyText,
+  suggestions = [],
+  maxKey = 100,
+  maxValue = 255,
+}) {
+  const listId = useId()
+  const wrap = useRef(null)
+
+  // "ram" typed where "RAM" is already used becomes "RAM": one spelling per header.
+  const spelled = new Map(suggestions.map((s) => [s.toLowerCase(), s]))
+  const tidyKey = (r) => {
+    const fixed = spelled.get(r.key.trim().toLowerCase())
+    if (fixed && fixed !== r.key.trim()) onChange(rows.map((x) => (x.id === r.id ? { ...x, key: fixed } : x)))
+  }
+  const patch = (id, field) => (e) => onChange(rows.map((r) => (r.id === id ? { ...r, [field]: e.target.value } : r)))
+  const remove = (id) => onChange(rows.filter((r) => r.id !== id))
+
+  function add() {
+    onChange([...rows, newRow()])
+    // focus the new header box once it exists
+    requestAnimationFrame(() => {
+      const inputs = wrap.current?.querySelectorAll('.inv-pair-key')
+      inputs?.[inputs.length - 1]?.focus()
+    })
+  }
+
+  // Enter in the last detail box adds the next row, like a spreadsheet.
+  function onValueKey(e, i) {
+    if (e.key === 'Enter' && i === rows.length - 1 && rows[i].key.trim() && rows[i].value.trim()) {
+      e.preventDefault()
+      add()
+    }
+  }
+
+  return (
+    <div className="inv-pairs" ref={wrap}>
+      {suggestions.length > 0 && (
+        <datalist id={listId}>
+          {suggestions.map((s) => (
+            <option key={s} value={s} />
+          ))}
+        </datalist>
+      )}
+
+      {rows.length === 0 ? (
+        <p className="inv-pairs-empty">{emptyText}</p>
+      ) : (
+        <>
+          <div className="inv-pair inv-pair--head" aria-hidden="true">
+            <span>{keyLabel}</span>
+            <span>{valueLabel}</span>
+            <span />
+          </div>
+          <ul className="inv-pairs-list">
+            {rows.map((r, i) => (
+              <li key={r.id} className="inv-pair">
+                <input
+                  className="inv-pair-key"
+                  type="text"
+                  value={r.key}
+                  onChange={patch(r.id, 'key')}
+                  onBlur={() => tidyKey(r)}
+                  maxLength={maxKey}
+                  placeholder={keyPlaceholder}
+                  aria-label={`${keyLabel} ${i + 1}`}
+                  list={suggestions.length ? listId : undefined}
+                  autoComplete="off"
+                />
+                <input
+                  type="text"
+                  value={r.value}
+                  onChange={patch(r.id, 'value')}
+                  onKeyDown={(e) => onValueKey(e, i)}
+                  maxLength={maxValue}
+                  placeholder={valuePlaceholder}
+                  aria-label={`${valueLabel} ${i + 1}`}
+                  autoComplete="off"
+                />
+                <button type="button" className="inv-pair-x" onClick={() => remove(r.id)} aria-label={`Remove ${noun} ${i + 1}`}>
+                  <Icon name="trash" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <button type="button" className="btn btn-outline btn-small inv-pairs-add" onClick={add}>
+        <Icon name="plus" />
+        {addLabel}
+      </button>
+    </div>
+  )
+}

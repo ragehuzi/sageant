@@ -1,5 +1,4 @@
 /* ---------- Team & access: roles, permissions, users ---------- */
-
 .team-tab {
   display: grid;
   gap: 1.25rem;
@@ -8,57 +7,6 @@
 .team-tab code {
   font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   font-size: 0.875em;
-}
-
-/* ---------- List header: title + count, search, Create button ---------- */
-.team-list-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1rem;
-}
-
-.team-list-count {
-  margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--slate);
-}
-
-.team-search {
-  position: relative;
-  display: block;
-  width: min(100%, 16rem);
-}
-
-.team-search .icon {
-  position: absolute;
-  top: 50%;
-  left: 0.75rem;
-  width: 1.125rem;
-  height: 1.125rem;
-  color: var(--slate);
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-
-.team-search input {
-  width: 100%;
-  min-height: 2.5rem;
-  padding: 0.375rem 0.75rem 0.375rem 2.25rem;
-  border: 1.5px solid color-mix(in srgb, var(--slate) 30%, var(--white));
-  border-radius: 0.75rem;
-  background: var(--white);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.9375rem;
-}
-
-.team-search input:focus-visible {
-  outline: none;
-  border-color: var(--jade-strong);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--jade) 30%, transparent);
 }
 
 .team-check {
@@ -77,7 +25,6 @@
   accent-color: var(--jade-strong);
 }
 
-/* ---------- Shared bits ---------- */
 /* Forms sit straight on the white page (no box around them) */
 .team-card {
   padding: 0;
@@ -102,17 +49,6 @@
   color: var(--slate);
 }
 
-.team-muted {
-  margin: 0;
-  font-size: 0.9375rem;
-  color: var(--slate);
-}
-
-.team-muted a {
-  color: var(--jade-strong);
-  font-weight: 650;
-}
-
 .team-badge {
   padding: 0.0625rem 0.5rem;
   border-radius: 999px;
@@ -132,63 +68,6 @@
   border-radius: 0.75rem;
   background: var(--mint-soft);
   color: var(--jade-strong);
-}
-
-/* Small text buttons and the inline "Delete? Yes / No" */
-.team-link-btn {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.25rem;
-  padding: 0 0.625rem;
-  border: 0;
-  border-radius: 0.5rem;
-  background: none;
-  color: var(--jade-strong);
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 650;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.team-link-btn:hover:not(:disabled) {
-  background: var(--tint);
-}
-
-.team-link-btn:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-}
-
-.team-link-btn--danger {
-  color: var(--terracotta-ink);
-}
-
-.team-link-btn:disabled {
-  color: color-mix(in srgb, var(--slate) 55%, var(--white));
-  cursor: not-allowed;
-}
-
-.team-confirm {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.125rem;
-}
-
-.team-confirm-q {
-  margin-right: 0.25rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--teal);
-}
-
-.team-row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 1.25rem;
 }
 
 /* Status always has an icon and a word, never colour alone */
@@ -218,161 +97,15 @@
   box-shadow: inset 0 0 0 1px var(--line);
 }
 
-/* Loading / error / empty */
-.team-state {
-  display: grid;
-  justify-items: center;
-  gap: 0.375rem;
-  padding: 3rem 1rem;
-  border-block: 1px solid var(--line);
-  text-align: center;
-  color: var(--slate);
-}
-
-.team-state strong {
-  font-size: 1.0625rem;
-  color: var(--teal);
-}
-
-.team-state p {
-  max-width: 40ch;
-  margin: 0 0 0.5rem;
-}
-
-.team-state--error p {
-  color: var(--rose-ink);
-}
-
-/* ---------- List view (roles, permissions): a light table ----------
-   Column headings, compact rows divided by lines, click a row to open it.
-   The heading row and the rows share one grid so the columns line up. */
-.team-ltable {
-  --team-cols: 2rem minmax(10rem, 1fr) minmax(0, 1.6fr) 11.5rem;
-}
-
-.team-lcols {
-  display: grid;
-  grid-template-columns: var(--team-cols);
-  gap: 1rem;
-  padding: 0.5rem 0.5rem;
-  border-block: 1px solid var(--line);
-  background: var(--paper);
-  font-size: 0.8125rem;
-  font-weight: 650;
-  color: var(--slate);
-}
-
-/* The first heading covers the icon column and the name column */
-.team-lcols span:first-child {
-  grid-column: 1 / span 2;
-}
-
-.team-lrows {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  border-bottom: 1px solid var(--line);
-  list-style: none;
-}
-
-.team-lrow {
-  display: grid;
-  grid-template-columns: var(--team-cols, 2rem minmax(10rem, 1fr) minmax(0, 1.6fr) 11.5rem);
-  align-items: center;
-  gap: 0.375rem 1rem;
-  padding: 0.5rem 0.5rem;
-  cursor: pointer;
-  transition: background-color 0.15s var(--ease);
-}
-
-.team-lrow + .team-lrow {
-  border-top: 1px solid var(--line);
-}
-
-.team-lrow:hover {
-  background: color-mix(in srgb, var(--mint-soft) 35%, var(--white));
-}
-
-.team-lrow .team-role-mark {
+.ui-lrow .team-role-mark {
   width: 2rem;
   height: 2rem;
   border-radius: 0.5rem;
 }
 
-.team-lrow .team-role-mark .icon {
+.ui-lrow .team-role-mark .icon {
   width: 1rem;
   height: 1rem;
-}
-
-.team-lrow-text {
-  font-size: 0.9375rem;
-  color: var(--slate);
-  overflow-wrap: anywhere;
-}
-
-.team-lrow-title {
-  display: grid;
-  gap: 0.125rem;
-  min-width: 0;
-}
-
-.team-lrow-title h3 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 650;
-}
-
-.team-lrow-title h3 a {
-  color: var(--teal);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-
-.team-lrow-title h3 a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.team-lrow-title h3 code {
-  padding: 0.125rem 0.5rem;
-  border-radius: 0.375rem;
-  background: var(--mint-soft);
-  font-weight: 600;
-}
-
-.team-lrow-title > span {
-  font-size: 0.875rem;
-  color: var(--slate);
-  overflow-wrap: anywhere;
-}
-
-.team-lrow-body {
-  min-width: 0;
-}
-
-.team-lrow-body .team-muted {
-  font-size: 0.875rem;
-}
-
-.team-lrow-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.125rem;
-}
-
-.team-lrow > .notice {
-  grid-column: 1 / -1;
-  margin: 0;
-}
-
-/* Rows the viewer can't open (no roles.update) */
-.team-lrow.is-static {
-  cursor: default;
 }
 
 /* Per-menu access summary in the Roles list: "Inventory C R U" */
@@ -432,11 +165,6 @@
 .team-access-extra {
   margin-top: 0.75rem;
   font-size: 0.875rem;
-}
-
-.team-row-actions--start {
-  justify-content: flex-start;
-  margin-top: 0;
 }
 
 .team-matrix-wrap {
@@ -622,120 +350,6 @@
   gap: 0.25rem;
 }
 
-.team-more {
-  position: relative;
-}
-
-.team-more-btn {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border: 0;
-  border-radius: 0.5rem;
-  background: none;
-  color: var(--slate);
-  cursor: pointer;
-  transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
-}
-
-.team-more-btn .icon {
-  width: 1.125rem;
-  height: 1.125rem;
-}
-
-.team-more-btn:hover,
-.team-more-btn[aria-expanded='true'] {
-  background: var(--tint);
-  color: var(--teal);
-}
-
-.team-more-btn:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-}
-
-.team-more-menu {
-  position: absolute;
-  top: calc(100% + 0.25rem);
-  right: 0;
-  z-index: 20;
-  min-width: 11rem;
-  padding: 0.375rem;
-  border-radius: 0.75rem;
-  background: var(--white);
-  box-shadow:
-    0 0 0 1px var(--line),
-    0 14px 32px -14px rgb(22 64 59 / 0.35);
-  animation: team-menu-in 120ms ease-out;
-}
-
-@keyframes team-menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(-3px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .team-more-menu {
-    animation: none;
-  }
-}
-
-.team-more-item {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  width: 100%;
-  min-height: 2.5rem;
-  padding: 0.375rem 0.625rem;
-  border: 0;
-  border-radius: 0.5rem;
-  background: none;
-  color: var(--teal);
-  font: inherit;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-
-.team-more-item .icon {
-  width: 1.0625rem;
-  height: 1.0625rem;
-  color: var(--slate);
-}
-
-.team-more-item:hover,
-.team-more-item:focus-visible {
-  background: var(--tint);
-  outline: none;
-}
-
-.team-more-item.is-danger {
-  color: var(--terracotta-ink);
-}
-
-.team-more-item.is-danger .icon {
-  color: var(--terracotta-ink);
-}
-
-.team-more-confirm {
-  display: grid;
-  gap: 0.25rem;
-  padding: 0.5rem 0.625rem 0.25rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--teal);
-}
-
-.team-more-confirm div {
-  display: flex;
-  gap: 0.25rem;
-  margin-left: -0.625rem;
-}
-
 /* Profile photo: round, with initials when there is no picture */
 .team-ucard-photo.org-avatar {
   grid-column: 1;
@@ -847,29 +461,6 @@
   grid-row: 1 / span 4;
 }
 
-.team-sk-chips {
-  display: flex;
-  gap: 0.375rem;
-}
-
-.team-sk-form {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.25rem 1rem;
-  max-width: 52rem;
-}
-
-.team-sk-field {
-  display: grid;
-  gap: 0.5rem;
-}
-
-@media (max-width: 600px) {
-  .team-sk-form {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* ---------- Create / edit pages ---------- */
 .team-back {
   display: inline-flex;
@@ -950,81 +541,24 @@
   .team-editor {
     grid-template-columns: minmax(0, 1fr);
   }
-
   .team-editor-preview {
     display: none;
   }
 }
 
-@media (max-width: 900px) {
-  .team-lrow {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-
-  .team-lrow-body {
-    grid-column: 2 / -1;
-  }
-
-  /* Rows stack here, so column headings would not line up */
-  .team-lcols {
-    display: none;
-  }
-
-  .team-lrows {
-    border-top: 1px solid var(--line);
-  }
-}
-
 @media (max-width: 600px) {
-.team-search {
-    width: 100%;
-  }
-
   .team-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .team-link-btn {
-    min-height: 44px;
-  }
-
-  .team-lrow {
-    grid-template-columns: auto minmax(0, 1fr);
-    padding: 0.75rem 0.5rem;
-  }
-
-  .team-lrow-body {
-    grid-column: 1 / -1;
-  }
-
-  .team-lrow-actions {
-    grid-column: 1 / -1;
-    justify-content: flex-start;
-    margin-left: -0.625rem;
-  }
-
   .team-cards {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .team-more-btn {
-    width: 44px;
-    height: 44px;
-  }
-
-  .team-more-item {
-    min-height: 44px;
-  }
-
-  /* Access matrix becomes one block per menu with labelled toggles */
   .team-matrix-wrap {
     overflow: visible;
   }
-
   .team-matrix thead {
     display: none;
   }
-
   .team-matrix,
   .team-matrix tbody,
   .team-matrix tr,
@@ -1033,86 +567,39 @@
     display: block;
     width: auto;
   }
-
   .team-matrix tbody tr:not(.team-matrix-group) {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     padding: 0.5rem 0 0.375rem;
   }
-
   .team-matrix tbody th[scope='row'] {
     grid-column: 1 / -1;
     padding: 0.25rem 0.25rem 0.375rem;
   }
-
   .team-matrix-cell {
     gap: 0.125rem;
     min-height: 3rem;
   }
-
   .team-matrix-cap {
     display: block;
     font-size: 0.75rem;
     color: var(--slate);
   }
-
   .team-matrix td.team-matrix-na {
     display: grid;
     place-items: center;
   }
-
   .team-access-name {
     max-width: none;
   }
-
-  .team-row-actions .btn {
-    flex: 1;
-  }
 }
 
-/* ---------- Form view (create / edit): ERP-style sheet ---------- */
-/* Page title as a breadcrumb: "Users › Edit user"; the first part returns to the list */
-.team-title-crumb {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.375rem;
-  min-width: 0;
-}
-
-.team-title-crumb a {
-  color: var(--jade-strong);
-  text-decoration: none;
-}
-
-.team-title-crumb a:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.team-title-crumb-sep {
-  width: 1.125rem;
-  height: 1.125rem;
-  transform: rotate(-90deg);
-  color: color-mix(in srgb, var(--slate) 60%, var(--white));
-}
-
-/* Record header: a bordered panel with the photo on the left and the name + photo actions beside it,
-   all lined up to the photo's top edge */
-.team-record-head {
-  padding: 1rem 1.25rem;
-  margin-bottom: 0.25rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 0.75rem;
-  background: linear-gradient(100deg, color-mix(in srgb, var(--mint-soft) 55%, var(--white)), var(--white) 70%);
-}
-
-.team-record-head .team-photo {
+.ui-record-head .team-photo {
   align-items: flex-start;
   gap: 1.25rem;
 }
 
-.team-record-head .team-photo-avatar.org-avatar {
+.ui-record-head .team-photo-avatar.org-avatar {
   flex: none;
   width: 6.5rem;
   height: 6.5rem;
@@ -1120,70 +607,21 @@
   box-shadow: 0 0 0 3px var(--white), 0 0 0 4px var(--line-strong);
 }
 
-.team-record-head .team-photo-side {
+.ui-record-head .team-photo-side {
   flex: 1;
   padding-top: 0.25rem;
 }
 
 @media (max-width: 600px) {
-  .team-record-head {
-    padding: 0.875rem;
-  }
-
-  .team-record-head .team-photo-avatar.org-avatar {
+  .ui-record-head .team-photo-avatar.org-avatar {
     width: 4.5rem;
     height: 4.5rem;
     font-size: 1.25rem;
   }
 }
 
-.team-record-name {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.25;
-  color: var(--teal);
-  overflow-wrap: anywhere;
-}
-
-.team-record-sub {
-  margin: 0.125rem 0 0.5rem;
-  font-size: 0.875rem;
-  color: var(--slate);
-}
-
-/* Section separator: a small heading followed by a rule, as in ERP form views */
-.team-fsec {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin: 1.25rem 0 0.75rem;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--teal);
-}
-
-.team-fsec::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--line-strong);
-}
-
-.team-fsec-wrap .team-fsec {
-  margin-top: 0;
-}
-
-.team-fsec-wrap .team-muted {
-  margin-bottom: 0.75rem;
-  font-size: 0.875rem;
-}
-
 /* The save row sits under a full-width line */
-.team-editor .team-row-actions {
+.team-editor .ui-row-actions {
   margin-top: 0.5rem;
   padding-top: 1rem;
   border-top: 1px solid var(--line);

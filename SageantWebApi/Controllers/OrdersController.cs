@@ -1,308 +1,380 @@
 using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using SageantWebApi.Data;
-using SageantWebApi.Integrations;
+using SageantWebApi.Data.Entities;
 
 namespace SageantWebApi.Controllers
 {
-    // Order Agent tools + Orders page. Uses sample data in memory (no tables yet).
+    // works with an org or team member token (permissions come later)
     [Authorize]
     [Route("api/sageant/orders")]
     [ApiController]
     public class OrdersController : ControllerBase
     {
-        private static readonly string[] Statuses = ["new", "ready", "short", "fulfilled", "cancelled"];
-
         private readonly AppDbContext _db;
-        private readonly SampleStore _store;
-        private readonly IShopifyClient _shopify;
 
-        public OrdersController(AppDbContext db, SampleStore store, IShopifyClient shopify)
+        // fixed words the database accepts
+        private static readonly string[] OrderStatuses = { "PENDING", "CONFIRMED", "SHORTAGE", "CANCELLED", "COMPLETED" };
+        private static readonly string[] PaymentStatuses = { "UNPAID", "PARTIAL", "PAID", "REFUNDED" };
+        private static readonly string[] PaymentMethods = { "COD", "CARD", "BANK_TRANSFER", "WALLET" };
+
+        public OrdersController(AppDbContext db)
         {
             _db = db;
-            _store = store;
-            _shopify = shopify;
         }
 
-        private SampleOrg Org => _store.For(Access.OrgId(User));
+        // org id from the token; our tokens always have it
+        private long OrgId => long.Parse(User.FindFirstValue("org_id")!);
 
-        private ObjectResult NoPermission(string code) =>
-            StatusCode(StatusCodes.Status403Forbidden, new { message = $"Your role does not include {code}." });
-
-        // GET api/sageant/orders?status=short  (newest first)
+        // GET api/sageant/orders?orderStatus=&paymentStatus=&customerId=&page=&pageSize=
+        // newest first
         [HttpGet]
-        public async Task<IActionResult> GetAll([FromQuery] string? status)
+        public async Task<IActionResult> GetList(
+            [FromQuery] string? orderStatus = null,
+            [FromQuery] string? paymentStatus = null,
+            [FromQuery] long? customerId = null,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 20)
         {
-            if (!await Access.Can(User, _db, "orders.read"))
-                return NoPermission("orders.read");
-            if (status is not null && !Statuses.Contains(status))
-                return BadRequest(new { message = "Unknown status." });
+            var query = _db.Orders.AsNoTracking().Where(o => o.OrgId == OrgId);
 
-            var org = Org;
-            lock (org.Gate)
+            if (!string.IsNullOrWhiteSpace(orderStatus))
             {
-                var list = org.Orders
-                    .Where(o => status == null || o.Status == status)
-                    .OrderByDescending(o => o.PlacedAt)
-                    .Select(o => new
-                    {
-                        o.OrderId,
-                        o.OrderNumber,
-                        o.Source,
-                        o.Status,
-                        customerName = org.Customers.FirstOrDefault(c => c.CustomerId == o.CustomerId)?.FullName,
-                        itemCount = o.Items.Sum(i => i.Quantity),
-                        shortCount = o.Items.Sum(i => i.ShortQty),
-                        o.Total,
-                        o.Currency,
-                        tags = o.Tags.ToList(),
-                        o.PlacedAt,
-                        o.CheckedAt
-                    })
-                    .ToList();
-                return Ok(list);
+                var value = orderStatus.Trim().ToUpper();
+                if (!OrderStatuses.Contains(value))
+                    return BadRequest(new { message = "orderStatus must be PENDING, CONFIRMED, SHORTAGE, CANCELLED or COMPLETED." });
+                query = query.Where(o => o.OrderStatus == value);
             }
+
+            if (!string.IsNullOrWhiteSpace(paymentStatus))
+            {
+                var value = paymentStatus.Trim().ToUpper();
+                if (!PaymentStatuses.Contains(value))
+                    return BadRequest(new { message = "paymentStatus must be UNPAID, PARTIAL, PAID or REFUNDED." });
+                query = query.Where(o => o.PaymentStatus == value);
+            }
+
+            if (customerId is not null)
+                query = query.Where(o => o.CustomerId == customerId);
+
+            if (page < 1)
+                return BadRequest(new { message = "page must be 1 or more." });
+            if (pageSize < 1 || pageSize > 50)
+                return BadRequest(new { message = "pageSize must be between 1 and 50." });
+
+            var totalCount = await query.CountAsync();
+
+            var items = await query
+                .OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.OrderId)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Select(o => new
+                {
+                    o.OrderId,
+                    o.CustomerId,
+                    customerName = o.Customer == null ? null : o.Customer.FullName,
+                    o.OrderStatus,
+                    o.PaymentStatus,
+                    o.PaymentMethod,
+                    o.Currency,
+                    o.Total,
+                    itemCount = o.OrderItems.Count,
+                    o.PlacedAt,
+                    o.CreatedAt
+                })
+                .ToListAsync();
+
+            return Ok(new { page, pageSize, totalCount, items });
         }
 
-        // GET api/sageant/orders/{id}  (order with items, customer and its messages)
+        // GET api/sageant/orders/{id}  (with items and customer)
         [HttpGet("{id:long}")]
         public async Task<IActionResult> GetOne(long id)
         {
-            if (!await Access.Can(User, _db, "orders.read"))
-                return NoPermission("orders.read");
+            var order = await _db.Orders.AsNoTracking()
+                .Include(o => o.OrderItems)
+                .FirstOrDefaultAsync(o => o.OrgId == OrgId && o.OrderId == id);
+            if (order is null)
+                return NotFound(new { message = "Order not found." });
 
-            var org = Org;
-            lock (org.Gate)
-            {
-                var o = org.Orders.FirstOrDefault(x => x.OrderId == id);
-                if (o is null)
-                    return NotFound(new { message = "Order not found." });
-                return Ok(Detail(org, o));
-            }
+            return Ok(await ToResponse(order, order.OrderItems));
         }
 
-        // GET api/sageant/orders/by-number/{number}  (for "status of order #1005"; # is optional)
-        [HttpGet("by-number/{number}")]
-        public async Task<IActionResult> GetByNumber(string number)
+        // POST api/sageant/orders
+        // body: customerId, orderStatus, paymentStatus, paymentMethod, currency, shippingTotal, discountTotal, taxTotal,
+        //       shippingAddress (object), note, placedAt, items [ { variantId, sku, title, quantity, unitPrice, discountTotal } ]
+        [HttpPost]
+        public async Task<IActionResult> Create([FromBody] CreateOrderRequest req)
         {
-            if (!await Access.Can(User, _db, "orders.read"))
-                return NoPermission("orders.read");
+            var orderStatus = string.IsNullOrWhiteSpace(req.OrderStatus) ? "PENDING" : req.OrderStatus.Trim().ToUpper();
+            if (!OrderStatuses.Contains(orderStatus))
+                return BadRequest(new { message = "orderStatus must be PENDING, CONFIRMED, SHORTAGE, CANCELLED or COMPLETED." });
 
-            var wanted = "#" + number.Trim().TrimStart('#');
-            var org = Org;
-            lock (org.Gate)
+            var paymentStatus = string.IsNullOrWhiteSpace(req.PaymentStatus) ? "UNPAID" : req.PaymentStatus.Trim().ToUpper();
+            if (!PaymentStatuses.Contains(paymentStatus))
+                return BadRequest(new { message = "paymentStatus must be UNPAID, PARTIAL, PAID or REFUNDED." });
+
+            string? paymentMethod = null;
+            if (!string.IsNullOrWhiteSpace(req.PaymentMethod))
             {
-                var o = org.Orders.FirstOrDefault(x => x.OrderNumber == wanted);
-                if (o is null)
-                    return NotFound(new { message = $"Order {wanted} not found." });
-                return Ok(Detail(org, o));
-            }
-        }
-
-        // POST api/sageant/orders/sync  (load new orders from Shopify; sample mode makes 3)
-        [HttpPost("sync")]
-        public async Task<IActionResult> Sync()
-        {
-            if (!await Access.Can(User, _db, "orders.create"))
-                return NoPermission("orders.create");
-
-            var orgId = Access.OrgId(User);
-            var fetched = await _shopify.FetchNewOrdersAsync(orgId);
-            var org = Org;
-            lock (org.Gate)
-            {
-                var added = new List<object>();
-                foreach (var s in fetched)
-                {
-                    // skip orders we already have
-                    if (org.Orders.Any(o => o.ShopifyOrderId == s.ShopifyOrderId || o.OrderNumber == s.OrderNumber))
-                        continue;
-
-                    var customer = org.Customers.FirstOrDefault(c =>
-                        (s.Customer.Phone != null && c.Phone == s.Customer.Phone) ||
-                        (s.Customer.Email != null && string.Equals(c.Email, s.Customer.Email, StringComparison.OrdinalIgnoreCase)));
-                    if (customer is null)
-                    {
-                        customer = new SampleCustomer
-                        {
-                            CustomerId = org.NextCustomerId(),
-                            FullName = s.Customer.Name,
-                            Email = s.Customer.Email,
-                            Phone = s.Customer.Phone
-                        };
-                        org.Customers.Add(customer);
-                    }
-
-                    var order = new SampleOrder
-                    {
-                        OrderId = org.NextOrderId(),
-                        OrderNumber = s.OrderNumber,
-                        ShopifyOrderId = s.ShopifyOrderId,
-                        Source = _shopify.Mode == "sample" ? "sample" : "shopify",
-                        Status = "new",
-                        CustomerId = customer.CustomerId,
-                        PlacedAt = s.PlacedAt
-                    };
-                    foreach (var line in s.Lines)
-                        order.Items.Add(new SampleOrderItem
-                        {
-                            ProductId = org.Product(line.Sku)?.ProductId,   // null = unknown SKU
-                            Sku = line.Sku,
-                            Name = line.Name,
-                            Quantity = line.Quantity,
-                            UnitPrice = line.UnitPrice
-                        });
-                    order.Total = order.Items.Sum(i => i.UnitPrice * i.Quantity);
-                    org.Orders.Add(order);
-                    added.Add(new { order.OrderId, order.OrderNumber, customerName = customer.FullName, order.Total });
-                }
-
-                return Ok(new { mode = _shopify.Mode, addedCount = added.Count, orders = added });
-            }
-        }
-
-        // POST api/sageant/orders/tag
-        // body: { "orderIds": [5, 7], "tag": "stock-shortage" }  (also tags them in Shopify)
-        [HttpPost("tag")]
-        public async Task<IActionResult> Tag([FromBody] TagOrdersRequest req)
-        {
-            if (!await Access.Can(User, _db, "orders.update"))
-                return NoPermission("orders.update");
-
-            var tag = req.Tag.Trim().ToLower();
-            if (tag.Length == 0)
-                return BadRequest(new { message = "Tag cannot be empty." });
-
-            var org = Org;
-            List<long> shopifyIds;
-            List<object> tagged;
-            lock (org.Gate)
-            {
-                var orders = org.Orders.Where(o => req.OrderIds.Contains(o.OrderId)).ToList();
-                if (orders.Count != req.OrderIds.Distinct().Count())
-                    return BadRequest(new { message = "One or more orders do not exist." });
-
-                foreach (var o in orders.Where(o => !o.Tags.Contains(tag)))
-                    o.Tags.Add(tag);
-
-                shopifyIds = orders.Where(o => o.ShopifyOrderId != null).Select(o => o.ShopifyOrderId!.Value).ToList();
-                tagged = orders.Select(o => (object)new { o.OrderId, o.OrderNumber, tags = o.Tags.ToList() }).ToList();
+                paymentMethod = req.PaymentMethod.Trim().ToUpper();
+                if (!PaymentMethods.Contains(paymentMethod))
+                    return BadRequest(new { message = "paymentMethod must be COD, CARD, BANK_TRANSFER or WALLET." });
             }
 
-            await _shopify.TagOrdersAsync(Access.OrgId(User), shopifyIds, tag);
-            return Ok(new { mode = _shopify.Mode, tag, orders = tagged });
-        }
+            if (req.ShippingAddress is not null && req.ShippingAddress.Value.ValueKind != JsonValueKind.Object)
+                return BadRequest(new { message = "shippingAddress must be a JSON object." });
 
-        // POST api/sageant/orders/{id}/fulfil  (only ready orders; reserved stock leaves the shelf)
-        [HttpPost("{id:long}/fulfil")]
-        public async Task<IActionResult> Fulfil(long id)
-        {
-            if (!await Access.Can(User, _db, "orders.update"))
-                return NoPermission("orders.update");
+            if (req.CustomerId is not null
+                && !await _db.Customers.AnyAsync(c => c.OrgId == OrgId && c.CustomerId == req.CustomerId))
+                return BadRequest(new { message = "Customer not found in this organisation." });
 
-            var org = Org;
-            lock (org.Gate)
+            // currency: the one sent, else the organisation's currency
+            var currency = string.IsNullOrWhiteSpace(req.Currency)
+                ? await _db.Organisations.Where(o => o.OrgId == OrgId).Select(o => o.Currency).FirstAsync()
+                : req.Currency.Trim().ToUpper();
+
+            var order = new Order
             {
-                var o = org.Orders.FirstOrDefault(x => x.OrderId == id);
-                if (o is null)
-                    return NotFound(new { message = "Order not found." });
-                if (o.Status != "ready")
-                    return Conflict(new { message = "Only a ready order can be fulfilled." });
+                OrgId = OrgId,
+                CustomerId = req.CustomerId,
+                OrderStatus = orderStatus,
+                PaymentStatus = paymentStatus,
+                PaymentMethod = paymentMethod,
+                Currency = currency,
+                ShippingTotal = req.ShippingTotal ?? 0,
+                DiscountTotal = req.DiscountTotal ?? 0,
+                TaxTotal = req.TaxTotal ?? 0,
+                ShippingAddress = req.ShippingAddress?.GetRawText(),
+                Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim(),
+                PlacedAt = req.PlacedAt is null ? DateTime.UtcNow : ToUtc(req.PlacedAt.Value)
+            };
 
-                foreach (var item in o.Items)
-                {
-                    var p = org.Products.First(x => x.ProductId == item.ProductId);
-                    p.OnHand -= item.Quantity;
-                    p.Reserved -= item.Quantity;
-                    p.UpdatedAt = DateTime.UtcNow;
-                    org.Movements.Add(new SampleMovement
-                    {
-                        MovementId = org.NextMovementId(),
-                        ProductId = p.ProductId,
-                        OrderId = o.OrderId,
-                        Reason = "fulfil",
-                        QtyChange = -item.Quantity,
-                        CreatedBy = Access.Actor(User)
-                    });
-                }
-                o.Status = "fulfilled";
-                return Ok(Detail(org, o));
-            }
-        }
-
-        // POST api/sageant/orders/{id}/cancel  (a ready order gives its reserved stock back)
-        [HttpPost("{id:long}/cancel")]
-        public async Task<IActionResult> Cancel(long id)
-        {
-            if (!await Access.Can(User, _db, "orders.delete"))
-                return NoPermission("orders.delete");
-
-            var org = Org;
-            lock (org.Gate)
+            foreach (var input in req.Items!)
             {
-                var o = org.Orders.FirstOrDefault(x => x.OrderId == id);
-                if (o is null)
-                    return NotFound(new { message = "Order not found." });
-                if (o.Status is "fulfilled" or "cancelled")
-                    return Conflict(new { message = $"A {o.Status} order can't be cancelled." });
-
-                if (o.Status == "ready")
-                {
-                    foreach (var item in o.Items)
-                    {
-                        var p = org.Products.First(x => x.ProductId == item.ProductId);
-                        p.Reserved -= item.Quantity;
-                        p.UpdatedAt = DateTime.UtcNow;
-                        org.Movements.Add(new SampleMovement
-                        {
-                            MovementId = org.NextMovementId(),
-                            ProductId = p.ProductId,
-                            OrderId = o.OrderId,
-                            Reason = "release",
-                            QtyChange = -item.Quantity,
-                            CreatedBy = Access.Actor(User)
-                        });
-                    }
-                }
-                o.Status = "cancelled";
-                return Ok(Detail(org, o));
+                var (item, error) = await OrderItemsController.BuildItem(_db, OrgId, input);
+                if (item is null)
+                    return BadRequest(new { message = error });
+                order.OrderItems.Add(item);
             }
+
+            var totalError = SetTotals(order, order.OrderItems);
+            if (totalError is not null)
+                return BadRequest(new { message = totalError });
+
+            // one save: the order and all its items, or nothing
+            _db.Orders.Add(order);
+            await _db.SaveChangesAsync();
+
+            return StatusCode(StatusCodes.Status201Created, await ToResponse(order, order.OrderItems));
         }
 
-        // call inside lock (org.Gate); the phone is masked, the app never needs the full number
-        private static object Detail(SampleOrg org, SampleOrder o)
+        // PATCH api/sageant/orders/{id}
+        // send only what changes; subtotal and total are recalculated by the server
+        [HttpPatch("{id:long}")]
+        public async Task<IActionResult> Update(long id, [FromBody] UpdateOrderRequest req)
         {
-            var c = org.Customers.FirstOrDefault(x => x.CustomerId == o.CustomerId);
+            var order = await _db.Orders.FirstOrDefaultAsync(o => o.OrgId == OrgId && o.OrderId == id);
+            if (order is null)
+                return NotFound(new { message = "Order not found." });
+
+            var removeCustomer = req.RemoveCustomer == true;
+            var removeMethod = req.RemovePaymentMethod == true;
+            var removeAddress = req.RemoveShippingAddress == true;
+            var removeNote = req.RemoveNote == true;
+            var removePlacedAt = req.RemovePlacedAt == true;
+
+            if (req.CustomerId is null && req.OrderStatus is null && req.PaymentStatus is null && req.PaymentMethod is null
+                && req.Currency is null && req.ShippingTotal is null && req.DiscountTotal is null && req.TaxTotal is null
+                && req.ShippingAddress is null && req.Note is null && req.PlacedAt is null
+                && !removeCustomer && !removeMethod && !removeAddress && !removeNote && !removePlacedAt)
+                return BadRequest(new { message = "Nothing to update." });
+
+            if ((req.CustomerId is not null && removeCustomer) || (req.PaymentMethod is not null && removeMethod)
+                || (req.ShippingAddress is not null && removeAddress) || (req.Note is not null && removeNote)
+                || (req.PlacedAt is not null && removePlacedAt))
+                return BadRequest(new { message = "Send a value or its remove flag, not both." });
+
+            if (req.OrderStatus is not null)
+            {
+                var value = req.OrderStatus.Trim().ToUpper();
+                if (!OrderStatuses.Contains(value))
+                    return BadRequest(new { message = "orderStatus must be PENDING, CONFIRMED, SHORTAGE, CANCELLED or COMPLETED." });
+                order.OrderStatus = value;
+            }
+
+            if (req.PaymentStatus is not null)
+            {
+                var value = req.PaymentStatus.Trim().ToUpper();
+                if (!PaymentStatuses.Contains(value))
+                    return BadRequest(new { message = "paymentStatus must be UNPAID, PARTIAL, PAID or REFUNDED." });
+                order.PaymentStatus = value;
+            }
+
+            if (removeMethod)
+                order.PaymentMethod = null;
+            else if (req.PaymentMethod is not null)
+            {
+                var value = req.PaymentMethod.Trim().ToUpper();
+                if (!PaymentMethods.Contains(value))
+                    return BadRequest(new { message = "paymentMethod must be COD, CARD, BANK_TRANSFER or WALLET." });
+                order.PaymentMethod = value;
+            }
+
+            if (req.ShippingAddress is not null)
+            {
+                if (req.ShippingAddress.Value.ValueKind != JsonValueKind.Object)
+                    return BadRequest(new { message = "shippingAddress must be a JSON object." });
+                order.ShippingAddress = req.ShippingAddress.Value.GetRawText();
+            }
+            else if (removeAddress)
+                order.ShippingAddress = null;
+
+            if (removeCustomer)
+                order.CustomerId = null;
+            else if (req.CustomerId is not null)
+            {
+                if (!await _db.Customers.AnyAsync(c => c.OrgId == OrgId && c.CustomerId == req.CustomerId))
+                    return BadRequest(new { message = "Customer not found in this organisation." });
+                order.CustomerId = req.CustomerId;
+            }
+
+            if (req.Currency is not null)
+                order.Currency = req.Currency.Trim().ToUpper();
+            if (req.ShippingTotal is not null)
+                order.ShippingTotal = req.ShippingTotal.Value;
+            if (req.DiscountTotal is not null)
+                order.DiscountTotal = req.DiscountTotal.Value;
+            if (req.TaxTotal is not null)
+                order.TaxTotal = req.TaxTotal.Value;
+
+            if (removeNote)
+                order.Note = null;
+            else if (req.Note is not null)
+                order.Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim();
+
+            if (removePlacedAt)
+                order.PlacedAt = null;
+            else if (req.PlacedAt is not null)
+                order.PlacedAt = ToUtc(req.PlacedAt.Value);
+
+            // totals come from the items plus shipping, tax and discount
+            var items = await _db.OrderItems.AsNoTracking().Where(i => i.OrgId == OrgId && i.OrderId == id).ToListAsync();
+            var totalError = SetTotals(order, items);
+            if (totalError is not null)
+                return BadRequest(new { message = totalError });
+
+            order.UpdatedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+
+            return Ok(await ToResponse(order, items));
+        }
+
+        // DELETE api/sageant/orders/{id}
+        // deletes the order and its items; only PENDING or CANCELLED orders
+        [HttpDelete("{id:long}")]
+        public async Task<IActionResult> Delete(long id)
+        {
+            var order = await _db.Orders.FirstOrDefaultAsync(o => o.OrgId == OrgId && o.OrderId == id);
+            if (order is null)
+                return NotFound(new { message = "Order not found." });
+
+            if (order.OrderStatus is not ("PENDING" or "CANCELLED"))
+                return Conflict(new { message = "Only PENDING or CANCELLED orders can be deleted." });
+
+            var items = await _db.OrderItems.Where(i => i.OrgId == OrgId && i.OrderId == id).ToListAsync();
+
+            // one save, so the order and its items go together
+            _db.OrderItems.RemoveRange(items);
+            _db.Orders.Remove(order);
+            await _db.SaveChangesAsync();
+            return NoContent();
+        }
+
+        // subtotal = sum of line totals; total = subtotal + shipping + tax - discount; returns an error text if total is below 0
+        internal static string? SetTotals(Order order, IEnumerable<OrderItem> items)
+        {
+            var subtotal = items.Sum(i => i.Quantity * i.UnitPrice - i.DiscountTotal);
+            var total = subtotal + order.ShippingTotal + order.TaxTotal - order.DiscountTotal;
+            if (total < 0)
+                return "The order discount is more than the order amount.";
+
+            order.Subtotal = subtotal;
+            order.Total = total;
+            return null;
+        }
+
+        // dates from the client must be UTC for the database
+        private static DateTime ToUtc(DateTime value) =>
+            value.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : value.ToUniversalTime();
+
+        private async Task<object> ToResponse(Order o, IEnumerable<OrderItem> items)
+        {
+            object? customer = null;
+            if (o.CustomerId is not null)
+                customer = await _db.Customers.AsNoTracking()
+                    .Where(c => c.OrgId == OrgId && c.CustomerId == o.CustomerId)
+                    .Select(c => new { c.CustomerId, c.FullName, c.Email, c.PhoneE164 })
+                    .FirstOrDefaultAsync();
+
             return new
             {
                 o.OrderId,
-                o.OrderNumber,
+                o.CustomerId,
+                customer,
                 o.ShopifyOrderId,
-                o.Source,
-                o.Status,
-                o.Total,
+                o.OrderStatus,
+                o.PaymentStatus,
+                o.PaymentMethod,
                 o.Currency,
-                tags = o.Tags.ToList(),
+                o.Subtotal,
+                o.ShippingTotal,
+                o.DiscountTotal,
+                o.TaxTotal,
+                o.Total,
+                shippingAddress = o.ShippingAddress is null ? (JsonElement?)null : JsonSerializer.Deserialize<JsonElement>(o.ShippingAddress),
+                o.Note,
                 o.PlacedAt,
-                o.CheckedAt,
-                customer = c is null ? null : new
-                {
-                    c.CustomerId,
-                    c.FullName,
-                    c.Email,
-                    phone = Mask.Phone(c.Phone),
-                    whatsAppOptIn = c.WhatsAppOptIn
-                },
-                items = o.Items.Select(i => new { i.ProductId, i.Sku, i.Name, i.Quantity, i.UnitPrice, i.ShortQty }).ToList(),
-                messages = org.Messages
-                    .Where(m => m.OrderId == o.OrderId)
-                    .OrderByDescending(m => m.CreatedAt)
-                    .Select(m => new { m.MessageId, m.Channel, m.Status, m.CreatedAt, m.SentAt })
-                    .ToList()
+                o.CreatedAt,
+                o.UpdatedAt,
+                items = items.OrderBy(i => i.OrderItemId).Select(OrderItemsController.ToResponse)
             };
         }
     }
 
-    public record TagOrdersRequest([Required, MinLength(1)] List<long> OrderIds, [Required, MaxLength(40)] string Tag);
+    public record CreateOrderRequest(
+        long? CustomerId,
+        [MaxLength(20)] string? OrderStatus,
+        [MaxLength(20)] string? PaymentStatus,
+        [MaxLength(20)] string? PaymentMethod,
+        [StringLength(3, MinimumLength = 3)] string? Currency,
+        [Range(typeof(decimal), "0", "9999999999.99")] decimal? ShippingTotal,
+        [Range(typeof(decimal), "0", "9999999999.99")] decimal? DiscountTotal,
+        [Range(typeof(decimal), "0", "9999999999.99")] decimal? TaxTotal,
+        JsonElement? ShippingAddress,
+        string? Note,
+        DateTime? PlacedAt,
+        [Required, MinLength(1)] List<OrderItemInput>? Items);
+
+    public record UpdateOrderRequest(
+        long? CustomerId,
+        [MaxLength(20)] string? OrderStatus,
+        [MaxLength(20)] string? PaymentStatus,
+        [MaxLength(20)] string? PaymentMethod,
+        [StringLength(3, MinimumLength = 3)] string? Currency,
+        [Range(typeof(decimal), "0", "9999999999.99")] decimal? ShippingTotal,
+        [Range(typeof(decimal), "0", "9999999999.99")] decimal? DiscountTotal,
+        [Range(typeof(decimal), "0", "9999999999.99")] decimal? TaxTotal,
+        JsonElement? ShippingAddress,
+        string? Note,
+        DateTime? PlacedAt,
+        bool? RemoveCustomer,
+        bool? RemovePaymentMethod,
+        bool? RemoveShippingAddress,
+        bool? RemoveNote,
+        bool? RemovePlacedAt);
 }

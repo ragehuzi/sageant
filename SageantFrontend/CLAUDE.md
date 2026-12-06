@@ -133,9 +133,10 @@ src/
 │   ├── dashboard/       Dashboard (empty state + getting started)
 │   ├── organisation/    ManageOrganisation (banner, tabs: profile, region, security), LogoMenu, api.js (update)
 │   ├── team/            TeamPage (/team/users, /team/roles), UsersTab, UserEditor, RolesTab, RoleEditor (role name + access matrix), parts.jsx, api.js
-│   └── orders/, inventory/, customers/ ...   (later, same shape)
+│   ├── inventory/       InventoryPage (/inventory/products|variants|categories, each with /new and /edit), ProductsTab, VariantsTab, CategoriesTab (+ sub-window), ProductEditor (details, dynamic specifications, images, variants), VariantForm (page + sub-window), ImageManager (max 5, primary), PairsEditor (dynamic JSONB rows), store.js (keeps list + record caches in step), api.js
+│   └── orders/, customers/ ...   (later, same shape)
 └── shared/
-    ├── components/      Header, Footer, Icon, OrgAvatar, Leaves, ImageCropper (square logo crop), app-shell/ (sidebar + top bar with notifications and org menu), form/ (FormParts, SearchSelect: dropdown with search)
+    ├── components/      ui/ (UiParts: list rows, ⋮ menu, search, skeletons, flash; Dialog sub-window; ui.css), Header, Footer, Icon, OrgAvatar, Leaves, ImageCropper (square logo crop), app-shell/ (sidebar + top bar with notifications and org menu), form/ (FormParts, SearchSelect: dropdown with search)
     ├── lib/             cache.js (useQuery, setQueryData, invalidate, prefetch: remembered API data), http.js (the only fetch), session.js (useSession, updateSession, authHeader), organisation.js (refreshSession: GET /organisation/me or /users/me, run by the shell), access.js (RBAC registry: MENU, SETTINGS_MENU, ACCESS_MENUS, can(session, key, action), isOwner), userSession.js, nav.jsx, validate.js, format.js
     ├── styles/          index.css (colour tokens, base, buttons), mobile.css (phone rules, imported last in App.jsx)
     └── assets/          logos
@@ -150,3 +151,11 @@ Rules:
 - Adding a menu = one `MENU` entry + its four rows inserted in `permissions` in pgAdmin. Codes the frontend expects but the DB lacks show as switched-off boxes with a note on the Access page.
 - Prefix class names with the feature (e.g. `dash-`, `org-`, `shell-`). All CSS is global, so generic names like `is-done` clash.
 - Page-specific styles stay in the feature folder. Only global tokens and shared phone rules live in `shared/styles/`.
+
+## ERP conventions (the product is an ERP: build every screen this way)
+
+- Every business area is: a list view (column headings, one row per record, status chips with icon + word, ⋮ row menu, search and a status/filter switch on one toolbar row) and a form view (breadcrumb title, bordered record header, labelled sections, save row). Create/Edit = full form views; small related records (a product's variants, a category) open in a `Dialog` sub-window.
+- Related data lives on the parent's form (variants and images inside the product), saved straight away; the parent's own fields use Save changes.
+- Dynamic key/value data stored as JSONB (specifications, variant attributes) uses `PairsEditor`: header + detail rows with suggestions, never fixed fields.
+- Primary image = the list thumbnail; others show on the record. Max 5 images per product and per variant (enforced in `ImageManager`).
+- Generic list/form pieces live in `shared/components/ui/` (classes `ui-`); feature CSS only for the feature's own look (`inv-`, `team-`).

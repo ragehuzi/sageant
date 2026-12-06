@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Busy from './Busy.jsx'
 import './ImageCropper.css'
 
@@ -151,7 +152,8 @@ export default function ImageCropper({
 
   const percent = img ? Math.round(((scale - fit) / (maxScale - fit)) * 100) : 0
 
-  return (
+  // Rendered on <body>: a transformed page area would otherwise make "fixed" mean "inside the page"
+  return createPortal(
     <div className="cropper-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
       <div
         ref={dialog}
@@ -221,6 +223,7 @@ export default function ImageCropper({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

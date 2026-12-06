@@ -29,5 +29,7 @@ public partial class User
 
     public virtual Organisation Org { get; set; } = null!;
 
+    public virtual ICollection<Purchase> Purchases { get; set; } = new List<Purchase>();
+
     public virtual Role Role { get; set; } = null!;
 }
