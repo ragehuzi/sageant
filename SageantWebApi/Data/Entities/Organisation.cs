@@ -35,6 +35,8 @@ public partial class Organisation
 
     public virtual ICollection<Role> Roles { get; set; } = new List<Role>();
 
+    public virtual ShopifyIntegration? ShopifyIntegration { get; set; }
+
     public virtual ICollection<Supplier> Suppliers { get; set; } = new List<Supplier>();
 
     public virtual ICollection<User> Users { get; set; } = new List<User>();

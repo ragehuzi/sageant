@@ -318,3 +318,17 @@ CREATE TABLE purchase_items (
     FOREIGN KEY (org_id, purchase_id) REFERENCES purchases (org_id, purchase_id) ON DELETE CASCADE,
     FOREIGN KEY (org_id, variant_id)  REFERENCES product_variants (org_id, variant_id)
 );
+
+
+CREATE TABLE shopify_integrations (
+    shopify_integration_id  BIGSERIAL PRIMARY KEY,
+    org_id                  BIGINT       NOT NULL UNIQUE REFERENCES organisations(org_id),
+    shop_domain             VARCHAR(255) NOT NULL UNIQUE,   -- my-store.myshopify.com
+    api_version             VARCHAR(10)  NOT NULL DEFAULT '2026-10',
+    client_id               VARCHAR(255) NOT NULL,
+    client_secret_encrypted TEXT         NOT NULL,          -- encrypted by the API
+    status                  VARCHAR(20)  NOT NULL DEFAULT 'ACTIVE'
+                            CHECK (status IN ('ACTIVE','DISABLED','ERROR')),
+    created_at              TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_at              TIMESTAMPTZ  NOT NULL DEFAULT now()
+);

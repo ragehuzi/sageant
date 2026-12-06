@@ -40,6 +40,8 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<RolePermission> RolePermissions { get; set; }
 
+    public virtual DbSet<ShopifyIntegration> ShopifyIntegrations { get; set; }
+
     public virtual DbSet<Supplier> Suppliers { get; set; }
 
     public virtual DbSet<User> Users { get; set; }
@@ -571,6 +573,46 @@ public partial class AppDbContext : DbContext
                 .HasPrincipalKey(p => new { p.OrgId, p.RoleId })
                 .HasForeignKey(d => new { d.OrgId, d.RoleId })
                 .HasConstraintName("role_permissions_org_id_role_id_fkey");
+        });
+
+        modelBuilder.Entity<ShopifyIntegration>(entity =>
+        {
+            entity.HasKey(e => e.ShopifyIntegrationId).HasName("shopify_integrations_pkey");
+
+            entity.ToTable("shopify_integrations");
+
+            entity.HasIndex(e => e.OrgId, "shopify_integrations_org_id_key").IsUnique();
+
+            entity.HasIndex(e => e.ShopDomain, "shopify_integrations_shop_domain_key").IsUnique();
+
+            entity.Property(e => e.ShopifyIntegrationId).HasColumnName("shopify_integration_id");
+            entity.Property(e => e.ApiVersion)
+                .HasMaxLength(10)
+                .HasDefaultValueSql("'2026-10'::character varying")
+                .HasColumnName("api_version");
+            entity.Property(e => e.ClientId)
+                .HasMaxLength(255)
+                .HasColumnName("client_id");
+            entity.Property(e => e.ClientSecretEncrypted).HasColumnName("client_secret_encrypted");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("created_at");
+            entity.Property(e => e.OrgId).HasColumnName("org_id");
+            entity.Property(e => e.ShopDomain)
+                .HasMaxLength(255)
+                .HasColumnName("shop_domain");
+            entity.Property(e => e.Status)
+                .HasMaxLength(20)
+                .HasDefaultValueSql("'ACTIVE'::character varying")
+                .HasColumnName("status");
+            entity.Property(e => e.UpdatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("updated_at");
+
+            entity.HasOne(d => d.Org).WithOne(p => p.ShopifyIntegration)
+                .HasForeignKey<ShopifyIntegration>(d => d.OrgId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("shopify_integrations_org_id_fkey");
         });
 
         modelBuilder.Entity<Supplier>(entity =>

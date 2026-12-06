@@ -1,6 +1,6 @@
 # Sageant API
 
-Last updated: 6 Dec 2026. 51 endpoints. This file lists what the code does today (read from `Controllers/`).
+Last updated: 7 Dec 2026. 54 endpoints. This file lists what the code does today (read from `Controllers/`).
 
 - **Local:** `https://localhost:7232` or `http://localhost:5131` (Swagger UI: `/sageant`, Development only)
 - **Azure:** `https://sageant-api-gfeyeddhhsbcdvcr.eastasia-01.azurewebsites.net`
@@ -127,6 +127,15 @@ Code: [Controllers/OrderItemsController.cs](Controllers/OrderItemsController.cs)
 | 49 | POST | [/orders/{orderId}/items](#oi-create) | org/user | Add an item to an order |
 | 50 | PATCH | [/order-items/{id}](#oi-patch) | org/user | Update an item (only fields sent) |
 | 51 | DELETE | [/order-items/{id}](#oi-delete) | org/user | Remove an item from an order |
+
+### Shopify integration
+Code: [Controllers/ShopifyIntegrationController.cs](Controllers/ShopifyIntegrationController.cs)
+
+| # | Method | Route | Auth | What it does |
+|---|---|---|---|---|
+| 52 | GET | [/shopify-integration](#shop-get) | org | Get the org's Shopify connection |
+| 53 | POST | [/shopify-integration](#shop-create) | org | Connect a Shopify store (one per org) |
+| 54 | PATCH | [/shopify-integration](#shop-patch) | org | Update the connection (only fields sent) |
 
 ---
 
@@ -1162,3 +1171,44 @@ Removes the item and recalculates the order totals. The last item of an order ca
 **Response `204`**
 
 **Errors:** `404`, `409` order locked, or `"The order discount is more than the order amount."` when the new total would be below 0
+
+---
+
+## Shopify integration
+
+One Shopify connection per organisation (`org_id` is unique), so there is no id in the route. Org token only. `clientId` and `clientSecret` are write-only: no endpoint returns them. The secret is stored as plain text for now (no encryption yet).
+
+<a id="shop-get"></a>
+### 52. GET /shopify-integration
+
+**Response `200`:** `{ "integrationId": 1, "shopDomain": "my-store.myshopify.com", "apiVersion": "2026-10", "status": "ACTIVE" }`
+
+**Errors:** `404` no integration yet
+
+---
+
+<a id="shop-create"></a>
+### 53. POST /shopify-integration
+
+| Field | Rule |
+|---|---|
+| shopDomain | required, max 255, saved in lower case, unique across all orgs |
+| clientId | required, max 255 |
+| clientSecret | required |
+| apiVersion | optional, max 10, default `2026-10` |
+| status | optional, `ACTIVE` (default), `DISABLED` or `ERROR` |
+
+**Response `201`:** same as GET
+
+**Errors:** `400`, `409` the org already has one (use PATCH), or the shop domain is used by another org
+
+---
+
+<a id="shop-patch"></a>
+### 54. PATCH /shopify-integration
+
+Send only the fields to change: `shopDomain`, `apiVersion`, `clientId`, `clientSecret`, `status`. Same rules as POST; none can be empty.
+
+**Response `200`:** same as GET
+
+**Errors:** `400` (bad input, nothing to update), `404` no integration yet, `409` shop domain used by another org
