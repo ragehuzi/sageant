@@ -22,6 +22,13 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           secure: false, // the local .NET dev certificate is self-signed
         },
+        // The chat calls /agent/chat; Vite forwards it to the Python agent (agents/server.py) as /chat.
+        // Default is the local agent; set VITE_AGENT_TARGET in .env.development.local to change it.
+        '/agent': {
+          target: env.VITE_AGENT_TARGET || 'http://127.0.0.1:8001',
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/agent/, ''),
+        },
       },
     },
   }

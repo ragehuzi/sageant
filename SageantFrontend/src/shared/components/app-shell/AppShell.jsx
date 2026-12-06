@@ -7,6 +7,7 @@ import { can, menuFor, TEAM_MENU, whoIs } from '@/shared/lib/access.js'
 import Icon from '@/shared/components/Icon.jsx'
 import OrgAvatar from '@/shared/components/OrgAvatar.jsx'
 import { Notice } from '@/shared/components/form/FormParts.jsx'
+import AgentChat from '@/shared/components/agent-chat/AgentChat.jsx'
 import './AppShell.css'
 
 // Shown instead of the page when the role doesn't allow it.
@@ -381,6 +382,9 @@ export function ShellFrame({ pending = false, children }) {
 
           {children}
         </div>
+
+        {/* Floating chat on every signed-in page; a new person or organisation starts a fresh chat */}
+        <AgentChat key={`${session.kind ?? 'owner'}:${session.orgId}:${session.user?.userId ?? ''}`} />
       </div>
     </ShellContext.Provider>
   )
