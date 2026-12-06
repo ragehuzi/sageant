@@ -44,3 +44,20 @@ export function pathLabels(categories) {
   }
   return label
 }
+
+// Products in each category including everything inside its sub-categories:
+// Map(categoryId -> { own, total }). The API's `productCount` only counts a category's own products.
+export function productTotals(categories) {
+  const out = new Map(categories.map((c) => [c.categoryId, { own: c.productCount ?? 0, total: c.productCount ?? 0 }]))
+  const parentOf = new Map(categories.map((c) => [c.categoryId, c.parentCategoryId ?? null]))
+  for (const c of categories) {
+    // add this category's own products to every ancestor (guarded against a loop)
+    let up = parentOf.get(c.categoryId)
+    for (let guard = 0; up != null && guard < 20; guard += 1) {
+      const a = out.get(up)
+      if (a) a.total += c.productCount ?? 0
+      up = parentOf.get(up)
+    }
+  }
+  return out
+}

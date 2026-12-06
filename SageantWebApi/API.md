@@ -764,8 +764,10 @@ A name must be unique among categories with the same parent, ignoring upper and 
     {
       "productId": 7,
       "title": "Running Shoe",
+      "description": "Light shoe",
       "status": "ACTIVE",
       "categoryId": 2,
+      "specifications": { "brand": "X", "warranty": "1 year" },
       "createdAt": "2026-12-02T10:00:00Z",
       "images": [
         { "imageId": 3, "imageUrl": "https://...", "isPrimary": true, "sortOrder": 0 }
@@ -776,6 +778,7 @@ A name must be unique among categories with the same parent, ignoring upper and 
           "sku": "SHOE-42-BLK",
           "title": "Size 42 Black",
           "price": 4500.00,
+          "attributes": { "size": "42", "color": "black" },
           "stock": { "onHand": 10, "reserved": 2, "available": 8 },
           "images": [
             { "imageId": 4, "imageUrl": "https://...", "isPrimary": true, "sortOrder": 0 }
@@ -786,7 +789,7 @@ A name must be unique among categories with the same parent, ignoring upper and 
   ]
 }
 ```
-`images` (on the product) are the product's own images; `images` (on a variant) are that variant's images. Both are sorted by `sortOrder`, and `imageUrl` is a 24 hour read link. `totalCount` is the number of matching products before paging. A variant with no inventory row shows `onHand`, `reserved` and `available` as 0.
+`specifications` (product) and `attributes` (variant) are the JSON objects saved with #32 and #35 (`{}` when empty). `images` (on the product) are the product's own images; `images` (on a variant) are that variant's images. Both are sorted by `sortOrder`, and `imageUrl` is a 24 hour read link. `totalCount` is the number of matching products before paging. A variant with no inventory row shows `onHand`, `reserved` and `available` as 0.
 
 **Errors:** `400` `{ "message": "..." }` for a bad `status`, `sortBy` or `sortDir`, `page` below 1, or `pageSize` below 1 or above 50. `401` no or bad token.
 

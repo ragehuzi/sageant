@@ -5,6 +5,7 @@ import ImageCropper from '@/shared/components/ImageCropper.jsx'
 import { LOGO_TYPES, MAX_LOGO_BYTES } from '@/shared/lib/validate.js'
 import { Notice } from '@/shared/components/form/FormParts.jsx'
 import { deleteImage, MAX_IMAGES, updateImage, uploadImage } from './api.js'
+import { recheckProducts } from './store.js'
 
 const MAX_SOURCE_BYTES = 10 * 1024 * 1024 // picked file; the cropped square must be under 2 MB
 
@@ -22,7 +23,14 @@ export default function ImageManager({ productId, variantId = null, images, onCh
   const [error, setError] = useState('')
   const input = useRef(null)
   const live = useRef(true)
-  useEffect(() => () => (live.current = false), [])
+  // Set true on every mount: React's dev double-mount runs the cleanup once, which would otherwise
+  // leave this false for good and the "Uploading" tile stuck on screen.
+  useEffect(() => {
+    live.current = true
+    return () => {
+      live.current = false
+    }
+  }, [])
 
   const list = [...images].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.sortOrder - b.sortOrder || a.imageId - b.imageId)
   const full = list.length >= max
@@ -53,6 +61,7 @@ export default function ImageManager({ productId, variantId = null, images, onCh
       const saved = await uploadImage(productId, { file, variantId, isPrimary: list.length === 0 })
       const added = { imageId: saved.imageId, imageUrl: saved.imageUrl, isPrimary: saved.isPrimary, sortOrder: saved.sortOrder }
       onChange([...(saved.isPrimary ? images.map((i) => ({ ...i, isPrimary: false })) : images), added])
+      recheckProducts() // quiet re-check: fresh links and the server's own primary choice
     } catch (err) {
       if (live.current) setError(err.status === 404 || err.status === 405 ? 'The server doesn’t accept images yet.' : err.message)
     } finally {
@@ -66,6 +75,7 @@ export default function ImageManager({ productId, variantId = null, images, onCh
     try {
       if (!local) await updateImage(img.imageId, { isPrimary: true })
       onChange(images.map((i) => ({ ...i, isPrimary: i.imageId === img.imageId })))
+      if (!local) recheckProducts()
     } catch (err) {
       if (live.current) setError(err.message)
     } finally {
@@ -85,6 +95,7 @@ export default function ImageManager({ productId, variantId = null, images, onCh
         const next = [...rest].sort((a, b) => a.sortOrder - b.sortOrder || a.imageId - b.imageId)[0]
         onChange(rest.map((i) => ({ ...i, isPrimary: i.imageId === next.imageId })))
       } else onChange(rest)
+      if (!local) recheckProducts() // the server may have promoted another image
     } catch (err) {
       if (live.current) setError(err.message)
     } finally {
@@ -120,7 +131,13 @@ export default function ImageManager({ productId, variantId = null, images, onCh
       <ul className="inv-img-grid">
         {list.map((img) => (
           <li key={img.imageId} className={`inv-img${img.isPrimary ? ' is-primary' : ''}${workingId === img.imageId ? ' is-working' : ''}`}>
-            <img src={img.imageUrl} alt={img.isPrimary ? 'Primary image' : 'Image'} loading="lazy" decoding="async" />
+            {img.imageUrl ? (
+              <img src={img.imageUrl} alt={img.isPrimary ? 'Primary image' : 'Image'} loading="lazy" decoding="async" />
+            ) : (
+              <span className="inv-img-missing" title="The server couldn’t make a link for this image">
+                <Icon name="image" />
+              </span>
+            )}
             {img.isPrimary && (
               <span className="inv-img-badge">
                 <Icon name="star" />

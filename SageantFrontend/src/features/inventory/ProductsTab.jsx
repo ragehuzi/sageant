@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Notice } from '@/shared/components/form/FormParts.jsx'
-import { ListColumns, ListSearch, ListState, MoreMenu, openRow, takeFlash } from '@/shared/components/ui/UiParts.jsx'
+import { ListColumns, ListSearch, ListState, MoreMenu } from '@/shared/components/ui/UiParts.jsx'
+import { openRow, takeFlash } from '@/shared/components/ui/uiHelpers.js'
 import { Link, navigate } from '@/shared/lib/nav.jsx'
 import { useSession } from '@/shared/lib/session.js'
 import { can } from '@/shared/lib/access.js'
 import { prefetch, useQuery } from '@/shared/lib/cache.js'
 import { CATEGORIES_KEY, deleteProduct, listAllProducts, listCategories, productsKey } from './api.js'
-import { InvRowsSkeleton, StatusChip, Thumb } from './parts.jsx'
+import { InvRowsSkeleton, StatusChip, StockLabel, Thumb } from './parts.jsx'
 import StatusFilter from './StatusFilter.jsx'
 import { categoryPaths, forgetProduct, priceRange, recheckProducts, stockOf, thumbOf } from './store.js'
 import { priceRangeText } from './format.js'
@@ -92,7 +93,7 @@ export default function ProductsTab() {
                   </div>
                   <span className="ui-lrow-text" title={paths.get(p.categoryId)}>{paths.get(p.categoryId) ?? <span className="inv-none">No category</span>}</span>
                   <span className="inv-num">{priceRangeText(priceRange(p.variants), session?.currency)}</span>
-                  <span className={`inv-stock${n && stock > 0 ? '' : ' is-out'}`}>{n === 0 ? 'No variants' : stock > 0 ? `${stock} in stock` : 'Out of stock'}</span>
+                  <StockLabel count={stock} variants={n} />
                   <StatusChip status={p.status} />
                   <div className="ui-lrow-actions">
                     <MoreMenu

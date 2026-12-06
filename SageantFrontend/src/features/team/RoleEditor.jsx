@@ -17,7 +17,8 @@ import {
   ROLES_KEY,
   setRolePermissions,
 } from './api.js'
-import { ConfirmButton, FormSkeleton, RowsSkeleton, setFlash } from './parts.jsx'
+import { ConfirmButton, FormSkeleton, RowsSkeleton } from '@/shared/components/ui/UiParts.jsx'
+import { setFlash } from '@/shared/components/ui/uiHelpers.js'
 
 const MAX_NAME = 50 // roles.role_name VARCHAR(50) NOT NULL, unique per organisation
 

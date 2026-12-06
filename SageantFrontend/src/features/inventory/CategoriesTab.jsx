@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
 import { Notice } from '@/shared/components/form/FormParts.jsx'
 import Icon from '@/shared/components/Icon.jsx'
-import { ListColumns, ListState, MoreMenu, takeFlash } from '@/shared/components/ui/UiParts.jsx'
+import { ListColumns, ListState, MoreMenu } from '@/shared/components/ui/UiParts.jsx'
+import { takeFlash } from '@/shared/components/ui/uiHelpers.js'
 import { navigate } from '@/shared/lib/nav.jsx'
 import { useSession } from '@/shared/lib/session.js'
 import { can } from '@/shared/lib/access.js'
 import { invalidate, setQueryData, useQuery } from '@/shared/lib/cache.js'
 import { CATEGORIES_KEY, deleteCategory, listCategories } from './api.js'
-import { descendantsOf, flatten } from './categoryTree.js'
+import { descendantsOf, flatten, productTotals } from './categoryTree.js'
 import { Sk } from '@/shared/components/ui/UiParts.jsx'
 
 const COLS = '2rem minmax(12rem, 2fr) 7rem 2.5rem'
@@ -22,6 +23,7 @@ export default function CategoriesTab() {
   const canDelete = can(session, 'inventory', 'delete')
 
   const rows = useMemo(() => flatten(categories ?? []), [categories])
+  const totals = useMemo(() => productTotals(categories ?? []), [categories])
 
   async function remove(c) {
     setRowError('')
@@ -79,7 +81,9 @@ export default function CategoriesTab() {
                 <div className="ui-lrow-title inv-cat-name">
                   <h3>{c.categoryName}</h3>
                 </div>
-                <span className="inv-num">{c.productCount ?? 0} {(c.productCount ?? 0) === 1 ? 'product' : 'products'}</span>
+                <span className="inv-num" title={totals.get(c.categoryId)?.total !== totals.get(c.categoryId)?.own ? `${totals.get(c.categoryId)?.own} directly in ${c.categoryName}, the rest in its sub-categories` : undefined}>
+                  {totals.get(c.categoryId)?.total ?? 0} {(totals.get(c.categoryId)?.total ?? 0) === 1 ? 'product' : 'products'}
+                </span>
                 <div className="ui-lrow-actions">
                   <MoreMenu
                     label={`Actions for ${c.categoryName}`}

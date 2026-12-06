@@ -140,7 +140,7 @@ namespace SageantWebApi.Controllers
                 .ThenBy(p => p.ProductId)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
-                .Select(p => new { p.ProductId, p.Title, p.Status, p.CategoryId, p.CreatedAt })
+                .Select(p => new { p.ProductId, p.Title, p.Description, p.Status, p.CategoryId, p.Specifications, p.CreatedAt })
                 .ToListAsync();
 
             // matching variants of the products on this page
@@ -155,6 +155,7 @@ namespace SageantWebApi.Controllers
                     v.Sku,
                     v.Title,
                     v.Price,
+                    v.Attributes,
                     OnHand = v.InventoryLevel == null ? 0 : v.InventoryLevel.OnHand,
                     Reserved = v.InventoryLevel == null ? 0 : v.InventoryLevel.Reserved,
                     Available = v.InventoryLevel == null ? 0 : (v.InventoryLevel.Available ?? 0)
@@ -178,8 +179,10 @@ namespace SageantWebApi.Controllers
             {
                 p.ProductId,
                 p.Title,
+                p.Description,
                 p.Status,
                 p.CategoryId,
+                specifications = JsonSerializer.Deserialize<JsonElement>(p.Specifications),
                 p.CreatedAt,
                 images = productImages[p.ProductId].Select(i => new
                 {
@@ -194,6 +197,7 @@ namespace SageantWebApi.Controllers
                     v.Sku,
                     v.Title,
                     v.Price,
+                    attributes = JsonSerializer.Deserialize<JsonElement>(v.Attributes),
                     stock = new { v.OnHand, v.Reserved, v.Available },
                     images = variantImages[v.VariantId].Select(i => new
                     {

@@ -1,5 +1,5 @@
 import { navigate } from '@/shared/lib/nav.jsx'
-import { setFlash } from '@/shared/components/ui/UiParts.jsx'
+import { setFlash } from '@/shared/components/ui/uiHelpers.js'
 import VariantForm from './VariantForm.jsx'
 
 // Full form to create a variant (/inventory/variants/new, optionally ?product=5) or edit one
@@ -11,7 +11,7 @@ export default function VariantEditorPage({ productId, variantId }) {
       <VariantForm
         productId={variantId != null ? productId : undefined}
         variantId={variantId}
-        onCreated={(v, product) => {
+        onCreated={(v) => {
           setFlash('Variant created. You can add up to 5 images below.')
           navigate(`/inventory/variants/edit?product=${v.productId}&id=${v.variantId}`, { replace: true })
         }}

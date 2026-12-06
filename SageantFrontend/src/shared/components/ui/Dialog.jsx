@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import Icon from '@/shared/components/Icon.jsx'
 import './ui.css'
 
@@ -8,7 +9,10 @@ export default function Dialog({ title, subtitle, onClose, wide = false, childre
   const id = useId()
   const box = useRef(null)
   const closeRef = useRef(onClose)
-  closeRef.current = onClose
+  // keep the latest onClose for the key handler below (written after render, not during it)
+  useEffect(() => {
+    closeRef.current = onClose
+  })
 
   useEffect(() => {
     const opener = document.activeElement
@@ -43,7 +47,9 @@ export default function Dialog({ title, subtitle, onClose, wide = false, childre
     }
   }, [])
 
-  return (
+  // Rendered on <body>, not inside the page: the page area fades in with a transform, which would
+  // make "fixed" mean "inside the page" and push a tall dialog below the screen.
+  return createPortal(
     <div className="ui-dialog-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={box} className={`ui-dialog${wide ? ' is-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1}>
         <header className="ui-dialog-head">
@@ -57,6 +63,7 @@ export default function Dialog({ title, subtitle, onClose, wide = false, childre
         </header>
         <div className="ui-dialog-body">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

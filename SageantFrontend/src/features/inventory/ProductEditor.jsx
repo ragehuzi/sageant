@@ -4,28 +4,30 @@ import { Field, Notice } from '@/shared/components/form/FormParts.jsx'
 import SearchSelect from '@/shared/components/form/SearchSelect.jsx'
 import Icon from '@/shared/components/Icon.jsx'
 import Dialog from '@/shared/components/ui/Dialog.jsx'
-import { ConfirmButton, FormSkeleton, ListColumns, setFlash, takeFlash } from '@/shared/components/ui/UiParts.jsx'
+import { ConfirmButton, FormSkeleton, ListColumns } from '@/shared/components/ui/UiParts.jsx'
+import { setFlash, takeFlash } from '@/shared/components/ui/uiHelpers.js'
 import { Link, navigate } from '@/shared/lib/nav.jsx'
 import { useSession } from '@/shared/lib/session.js'
 import { can } from '@/shared/lib/access.js'
 import { useQuery } from '@/shared/lib/cache.js'
 import { CATEGORIES_KEY, createProduct, createVariant, deleteProduct, deleteVariant, listCategories, STATUS_LABEL, STATUSES, updateProduct, uploadImage } from './api.js'
 import ImageManager from './ImageManager.jsx'
-import PairsEditor, { fromRows, toRows } from './PairsEditor.jsx'
-import { StatusChip, Thumb } from './parts.jsx'
-import { categoryPaths, changeProduct, commitProduct, forgetProduct, mergeSaved, primaryImage, recheckProducts, stockOf, thumbOf, useProduct } from './store.js'
+import PairsEditor from './PairsEditor.jsx'
+import Segmented from './Segmented.jsx'
+import { fromRows, isPlainObject, orderedEntries, sameObject, toRows } from './pairs.js'
+import { StatusChip, StockLabel, Thumb } from './parts.jsx'
+import { categoryPaths, changeProduct, commitProduct, forgetProduct, mergeSaved, primaryImage, recheckProducts, stockOf, thumbOf, useHeaderSuggestions, useProduct } from './store.js'
 import VariantForm from './VariantForm.jsx'
 import { priceText } from './format.js'
 
 // products: title VARCHAR(255) NOT NULL, description TEXT, category_id (optional), status ACTIVE/DRAFT/ARCHIVED,
 // specifications JSONB (header -> detail, any headers).
 const MAX_TITLE = 255
+const STATUS_OPTIONS = STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))
 const PRODUCT_IMAGES = 1 // a product has one picture; each variant can have up to 5
 const DRAFT_COLS = '3rem minmax(9rem, 1.3fr) minmax(0, 1.4fr) 6.5rem 9rem'
 const SPEC_HINTS = ['Brand', 'Model', 'Processor', 'RAM', 'Storage', 'Display', 'Graphics', 'Battery', 'Weight', 'Warranty', 'Material', 'Dimensions']
-const VARIANT_COLS = '3rem minmax(9rem, 1.3fr) minmax(0, 1.4fr) 6.5rem 5.5rem 6.5rem'
-
-const sameObject = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
+const VARIANT_COLS = '3rem minmax(9rem, 1.3fr) minmax(0, 1.4fr) 6.5rem 7.5rem 6.5rem'
 
 // Full page to create a product (/inventory/products/new) or open one (/inventory/products/edit?id=5):
 // details, specifications, images and variants in one form view. Images and variants are saved as
@@ -40,6 +42,7 @@ export default function ProductEditor({ productId }) {
 
   const productQ = useProduct(editing ? productId : null)
   const catQ = useQuery(CATEGORIES_KEY, listCategories)
+  const specHints = useHeaderSuggestions('specifications', SPEC_HINTS)
   const product = editing ? productQ.data ?? null : null
   const loadError = (editing && !product && productQ.error?.message) || (!catQ.data && catQ.error?.message) || ''
 
@@ -68,7 +71,7 @@ export default function ProductEditor({ productId }) {
       categoryId: product.categoryId == null ? '' : String(product.categoryId),
       status: product.status,
     })
-    setRows(toRows(product.specifications))
+    setRows(toRows(product.specifications, 'specifications'))
   }, [product])
 
   const specsKnown = !editing || product?.specifications !== undefined
@@ -154,7 +157,7 @@ export default function ProductEditor({ productId }) {
           else body.removeCategory = true
         }
         if (form.status !== product.status) body.status = form.status
-        if (specsTouched && !(specsKnown && product.specifications && sameObject(product.specifications, specifications))) body.specifications = specifications
+        if (specsTouched && !(specsKnown && isPlainObject(product.specifications) && sameObject(product.specifications, specifications))) body.specifications = specifications
         if (Object.keys(body).length) {
           const saved = await updateProduct(product.productId, body)
           commitProduct(mergeSaved(product, saved))
@@ -261,13 +264,7 @@ export default function ProductEditor({ productId }) {
             </Field>
             <div className="field">
               <span className="field-label">Status</span>
-              <div className="inv-seg" role="radiogroup" aria-label="Status">
-                {STATUSES.map((s) => (
-                  <button key={s} type="button" role="radio" aria-checked={form.status === s} className={form.status === s ? 'is-on' : ''} onClick={() => set('status')(s)}>
-                    {STATUS_LABEL[s]}
-                  </button>
-                ))}
-              </div>
+              <Segmented label="Status" value={form.status} options={STATUS_OPTIONS} onChange={set('status')} />
               <p className="field-hint">Only Active products are sold. Draft is a work in progress.</p>
             </div>
             <div className="inv-span">
@@ -297,7 +294,7 @@ export default function ProductEditor({ productId }) {
             valuePlaceholder="16 GB DDR4"
             addLabel="Add specification"
             emptyText="No specifications yet. Add details like RAM, Storage or Warranty, each with its own header."
-            suggestions={SPEC_HINTS}
+            suggestions={specHints}
           />
         </fieldset>
 
@@ -320,7 +317,7 @@ export default function ProductEditor({ productId }) {
                 <ListColumns columns={['Variant', 'Attributes', 'Price', '']} />
                 <ul className="ui-lrows">
                   {drafts.map((d) => (
-                    <li key={d.key} className="ui-lrow inv-lrow">
+                    <li key={d.key} className="ui-lrow inv-lrow" onClick={(e) => !e.target.closest('button, a') && setDraftDialog({ key: d.key })}>
                       <Thumb src={primaryImage(d.images)?.imageUrl ?? null} name={d.title || d.sku} size="sm" />
                       <div className="ui-lrow-title">
                         <h3>
@@ -331,9 +328,9 @@ export default function ProductEditor({ productId }) {
                         <span>{d.title ? d.sku : ''}</span>
                       </div>
                       <div className="ui-lrow-body">
-                        {Object.keys(d.attributes).length ? (
+                        {orderedEntries(d.attributes, 'attributes').length ? (
                           <ul className="inv-chips">
-                            {Object.entries(d.attributes).map(([k, val]) => (
+                            {orderedEntries(d.attributes, 'attributes').map(([k, val]) => (
                               <li key={k} title={`${k}: ${val}`}>
                                 <b>{k}</b> {String(val)}
                               </li>
@@ -384,7 +381,7 @@ export default function ProductEditor({ productId }) {
                 <ListColumns columns={['Variant', 'Attributes', 'Price', 'Stock', '']} />
                 <ul className="ui-lrows">
                   {variants.map((v) => (
-                    <li key={v.variantId} className="ui-lrow inv-lrow">
+                    <li key={v.variantId} className="ui-lrow inv-lrow" onClick={(e) => !e.target.closest('button, a') && setDialog({ variantId: v.variantId })}>
                       <Thumb src={primaryImage(v.images)?.imageUrl ?? null} name={v.title || v.sku} size="sm" />
                       <div className="ui-lrow-title">
                         <h3>
@@ -395,20 +392,20 @@ export default function ProductEditor({ productId }) {
                         <span>{v.title ? v.sku : ''}</span>
                       </div>
                       <div className="ui-lrow-body">
-                        {v.attributes && Object.keys(v.attributes).length ? (
+                        {orderedEntries(v.attributes, 'attributes').length ? (
                           <ul className="inv-chips">
-                            {Object.entries(v.attributes).map(([k, val]) => (
+                            {orderedEntries(v.attributes, 'attributes').map(([k, val]) => (
                               <li key={k} title={`${k}: ${val}`}>
                                 <b>{k}</b> {String(val)}
                               </li>
                             ))}
                           </ul>
                         ) : (
-                          <span className="ui-muted">{v.images?.length ?? 0} of 5 images</span>
+                          <span className="inv-none">No attributes</span>
                         )}
                       </div>
                       <span className="inv-num">{priceText(v.price, session?.currency)}</span>
-                      <span className={`inv-stock${(v.stock?.available ?? 0) > 0 ? '' : ' is-out'}`}>{(v.stock?.available ?? 0) > 0 ? `${v.stock.available} left` : 'Out of stock'}</span>
+                      <StockLabel count={v.stock?.available ?? 0} />
                       <div className="ui-lrow-actions">
                         <button type="button" className="ui-link-btn" onClick={() => setDialog({ variantId: v.variantId })}>
                           {canUpdate ? 'Edit' : 'View'}

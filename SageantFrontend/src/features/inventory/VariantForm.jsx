@@ -7,16 +7,15 @@ import { useSession } from '@/shared/lib/session.js'
 import { useQuery } from '@/shared/lib/cache.js'
 import { createVariant, deleteVariant, listAllProducts, productsKey, updateVariant } from './api.js'
 import ImageManager from './ImageManager.jsx'
-import PairsEditor, { fromRows, toRows } from './PairsEditor.jsx'
-import { changeProduct, recheckProducts, useProduct } from './store.js'
+import PairsEditor from './PairsEditor.jsx'
+import { fromRows, isPlainObject, sameObject, toRows } from './pairs.js'
+import { changeProduct, recheckProducts, useHeaderSuggestions, useProduct } from './store.js'
 
 // product_variants: sku VARCHAR(100) unique per organisation, title VARCHAR(255) optional,
 // price NUMERIC(12,2) >= 0, attributes JSONB (header -> detail, any headers).
 const MAX_SKU = 100
 const MAX_TITLE = 255
 const ATTRIBUTE_HINTS = ['Colour', 'Size', 'Screen size', 'Storage', 'Memory', 'Material', 'Capacity', 'Pack of']
-
-const sameObject = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
 
 // Put a saved variant into its product's remembered record (keeping stock and images).
 function commitVariant(productId, saved) {
@@ -58,8 +57,9 @@ export default function VariantForm({ productId: fixedProductId, variantId, onCr
     [activeQ.data, draftQ.data],
   )
 
+  const attributeHints = useHeaderSuggestions('attributes', ATTRIBUTE_HINTS)
   const [form, setForm] = useState({ sku: initial?.sku ?? '', title: initial?.title ?? '', price: initial?.price ?? '' })
-  const [rows, setRows] = useState(() => (initial ? toRows(initial.attributes) : []))
+  const [rows, setRows] = useState(() => (initial ? toRows(initial.attributes, 'attributes') : []))
   const [draftImages, setDraftImages] = useState(initial?.images ?? [])
   const [touched, setTouched] = useState(false) // attributes edited by the person
   const [error, setError] = useState('')
@@ -72,7 +72,7 @@ export default function VariantForm({ productId: fixedProductId, variantId, onCr
     if (!variant || filled.current) return
     filled.current = true
     setForm({ sku: variant.sku, title: variant.title ?? '', price: variant.price == null ? '' : String(variant.price) })
-    setRows(toRows(variant.attributes))
+    setRows(toRows(variant.attributes, 'attributes'))
   }, [variant])
 
   const attributesKnown = !editing || variant?.attributes !== undefined
@@ -92,6 +92,7 @@ export default function VariantForm({ productId: fixedProductId, variantId, onCr
     const price = form.price.trim()
     if (!price || Number.isNaN(Number(price)) || Number(price) < 0) return 'Enter a price of 0 or more.'
     if (!/^\d+(\.\d{1,2})?$/.test(price)) return 'The price can have up to 2 decimals.'
+    if (Number(price) >= 1e10) return 'The price is too large. The most is 9,999,999,999.99.' // NUMERIC(12,2)
     return fromRows(rows, 'attribute').error ?? ''
   }
 
@@ -131,7 +132,7 @@ export default function VariantForm({ productId: fixedProductId, variantId, onCr
           else body.removeTitle = true
         }
         if (Number(form.price) !== Number(variant.price)) body.price = Number(form.price)
-        if (touched && !(attributesKnown && variant.attributes && sameObject(variant.attributes, attributes))) body.attributes = attributes
+        if (touched && !(attributesKnown && isPlainObject(variant.attributes) && sameObject(variant.attributes, attributes))) body.attributes = attributes
         if (Object.keys(body).length) {
           const saved = await updateVariant(variant.variantId, body)
           commitVariant(productId, saved)
@@ -242,7 +243,7 @@ export default function VariantForm({ productId: fixedProductId, variantId, onCr
         valuePlaceholder="Black"
         addLabel="Add attribute"
         emptyText="No attributes yet. Add the ways this variant differs, like Colour or Screen size."
-        suggestions={ATTRIBUTE_HINTS}
+        suggestions={attributeHints}
       />
 
       {editing && product && (

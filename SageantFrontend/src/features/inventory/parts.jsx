@@ -3,7 +3,7 @@ import { Sk } from '@/shared/components/ui/UiParts.jsx'
 import { STATUS_LABEL } from './api.js'
 
 // Square picture for a product or variant, with a picture icon when there is no image.
-export function Thumb({ src, name = '', size = 'md' }) {
+export function Thumb({ src, size = 'md' }) {
   return (
     <span className={`inv-thumb inv-thumb--${size}${src ? ' has-image' : ''}`} aria-hidden="true">
       {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : <Icon name="image" />}
@@ -19,6 +19,25 @@ export function StatusChip({ status }) {
     <span className={`inv-status inv-status--${String(status).toLowerCase()}`}>
       <Icon name={STATUS_ICON[status] ?? 'check'} />
       {STATUS_LABEL[status] ?? status}
+    </span>
+  )
+}
+
+// Stock always has an icon and a word, never colour alone. `count` is units available;
+// `variants` is how many variants there are (none = nothing to stock yet).
+export function StockLabel({ count = 0, variants = 1, unit = 'in stock' }) {
+  if (variants === 0)
+    return (
+      <span className="inv-stock is-out">
+        <Icon name="close" />
+        No variants
+      </span>
+    )
+  const ok = count > 0
+  return (
+    <span className={`inv-stock${ok ? '' : ' is-out'}`}>
+      <Icon name={ok ? 'check' : 'close'} />
+      {ok ? `${count} ${unit}` : 'Out of stock'}
     </span>
   )
 }

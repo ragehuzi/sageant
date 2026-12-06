@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { fetchQuery, getQueryData, invalidate, setQueryData, useQuery } from '@/shared/lib/cache.js'
+import { isPlainObject } from './pairs.js'
 import { getProduct, listAllProducts, productKey, productsKey, STATUSES } from './api.js'
 
 // Products are remembered twice: inside each status list (what the lists show) and as one
@@ -54,12 +55,14 @@ export function recheckProducts() {
 }
 
 // One product, fresh from the server. Uses GET /products/{id} when the API has it; otherwise
-// finds it in the status lists (which carry everything except, for now, description,
-// specifications and variant attributes).
+// finds it in the status lists (they carry every field). The list it was last seen in is read
+// first, so opening a product costs one list request, not three.
 export async function fetchProduct(id) {
   const one = await getProduct(id)
   if (one) return { images: [], variants: [], ...one }
-  for (const status of STATUSES) {
+  const known = findProduct(id)?.status
+  const order = known ? [known, ...STATUSES.filter((s) => s !== known)] : STATUSES
+  for (const status of order) {
     const list = await fetchQuery(productsKey(status), () => listAllProducts(status))
     const hit = list.find((p) => p.productId === id)
     if (hit) return hit
@@ -78,6 +81,46 @@ export function useProduct(id) {
     if (seed) setQueryData(productKey(id), seed)
   })
   return useQuery(id != null ? productKey(id) : null, () => fetchProduct(id))
+}
+
+// Headers already used in this organisation ("RAM", "Colour" ...), most used first, spelled the way
+// they are used most. `kind` is 'specifications' (on products) or 'attributes' (on variants).
+// Merged with `defaults`, so the datalist stays useful on a new account and spelling stays consistent.
+export function collectHeaders(products, kind, defaults = []) {
+  const seen = new Map() // lowercase -> { count, spellings: Map(spelling -> count) }
+  const add = (object, weight = 1) => {
+    for (const key of isPlainObject(object) ? Object.keys(object) : []) {
+      const lower = key.trim().toLowerCase()
+      if (!lower) continue
+      const e = seen.get(lower) ?? { count: 0, spellings: new Map() }
+      e.count += weight
+      e.spellings.set(key.trim(), (e.spellings.get(key.trim()) ?? 0) + weight)
+      seen.set(lower, e)
+    }
+  }
+  for (const p of products) {
+    if (kind === 'specifications') add(p.specifications)
+    else for (const v of p.variants ?? []) add(v.attributes)
+  }
+  const used = [...seen.values()]
+    .sort((a, b) => b.count - a.count)
+    .map((e) => [...e.spellings.entries()].sort((a, b) => b[1] - a[1])[0][0])
+  const known = new Set(used.map((s) => s.toLowerCase()))
+  return [...used, ...defaults.filter((d) => !known.has(d.toLowerCase()))]
+}
+
+// React hook: header suggestions from the products already loaded (Active and Draft are read, and
+// Archived too when it happens to be remembered). Shares the lists' remembered data, so it costs
+// nothing extra once a list has been opened.
+export function useHeaderSuggestions(kind, defaults = []) {
+  const active = useQuery(productsKey('ACTIVE'), () => listAllProducts('ACTIVE'))
+  const draft = useQuery(productsKey('DRAFT'), () => listAllProducts('DRAFT'))
+  return useMemo(
+    () => collectHeaders([...(active.data ?? []), ...(draft.data ?? []), ...(getQueryData(productsKey('ARCHIVED')) ?? [])], kind, defaults),
+    // defaults is a constant list per screen
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [active.data, draft.data, kind],
+  )
 }
 
 // What the API returns after create/update has no images or variants: keep ours.

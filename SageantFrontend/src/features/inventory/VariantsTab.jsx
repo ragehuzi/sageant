@@ -1,15 +1,17 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { Notice } from '@/shared/components/form/FormParts.jsx'
-import { ListColumns, ListSearch, ListState, matches, MoreMenu, openRow, takeFlash } from '@/shared/components/ui/UiParts.jsx'
+import { ListColumns, ListSearch, ListState, MoreMenu } from '@/shared/components/ui/UiParts.jsx'
+import { matches, openRow, takeFlash } from '@/shared/components/ui/uiHelpers.js'
 import { Link, navigate } from '@/shared/lib/nav.jsx'
 import { useSession } from '@/shared/lib/session.js'
 import { can } from '@/shared/lib/access.js'
 import { prefetch, useQuery } from '@/shared/lib/cache.js'
 import { deleteVariant, listAllProducts, productsKey } from './api.js'
-import { InvRowsSkeleton, Thumb } from './parts.jsx'
+import { InvRowsSkeleton, StockLabel, Thumb } from './parts.jsx'
 import StatusFilter from './StatusFilter.jsx'
 import { changeProduct, primaryImage, recheckProducts } from './store.js'
 import { priceText } from './format.js'
+import { orderedEntries } from './pairs.js'
 
 const PAGE = 30
 
@@ -31,14 +33,11 @@ export default function VariantsTab() {
     () => (products ?? []).flatMap((p) => (p.variants ?? []).map((v) => ({ ...v, product: p }))),
     [products],
   )
-  const withAttributes = rows.some((r) => r.attributes && Object.keys(r.attributes).length)
-  const COLS = withAttributes
-    ? '3rem minmax(10rem, 1.3fr) minmax(0, 1fr) minmax(0, 1.4fr) 6.5rem 6rem 2.5rem'
-    : '3rem minmax(10rem, 1.4fr) minmax(0, 1.2fr) 6.5rem 6rem 2.5rem'
+  const COLS = '3rem minmax(10rem, 1.3fr) minmax(0, 1fr) minmax(0, 1.4fr) 6.5rem 7.5rem 2.5rem'
 
   const search = useDeferredValue(query)
   const filtered = rows.filter((r) =>
-    matches(search, r.title, r.sku, r.product.title, ...Object.entries(r.attributes ?? {}).flat().map(String)),
+    matches(search, r.title, r.sku, r.product.title, ...orderedEntries(r.attributes, 'attributes').flat()),
   )
   const visible = filtered.slice(0, shownCount)
 
@@ -71,18 +70,18 @@ export default function VariantsTab() {
         loading={isLoading}
         error={error?.message}
         onRetry={() => refetch().catch(() => {})}
-        skeleton={<InvRowsSkeleton cols="3rem minmax(10rem, 1.4fr) minmax(0, 1.2fr) 6.5rem 6rem 2.5rem" />}
+        skeleton={<InvRowsSkeleton cols={COLS} />}
         empty={products && !filtered.length}
         emptyTitle={query ? 'No variant matches that' : 'No variants yet'}
         emptyText={query ? 'Try another name, SKU or product.' : 'Add a variant with “Create variant”, or from inside a product.'}
       >
         <div className="ui-ltable" style={{ '--ui-cols': COLS }}>
-          <ListColumns columns={['Variant', 'Product', ...(withAttributes ? ['Attributes'] : []), 'Price', 'Stock', '']} />
+          <ListColumns columns={['Variant', 'Product', 'Attributes', 'Price', 'Stock', '']} />
           <ul className="ui-lrows inv-rows">
             {visible.map((r) => {
               const to = `/inventory/variants/edit?product=${r.product.productId}&id=${r.variantId}`
               const stock = r.stock?.available ?? 0
-              const attrs = Object.entries(r.attributes ?? {})
+              const attrs = orderedEntries(r.attributes, 'attributes')
               return (
                 <li key={r.variantId} className="ui-lrow inv-lrow" onClick={openRow(to)}>
                   <Thumb src={primaryImage(r.images)?.imageUrl ?? primaryImage(r.product.images)?.imageUrl ?? null} name={r.title || r.sku} size="md" />
@@ -95,21 +94,21 @@ export default function VariantsTab() {
                   <span className="ui-lrow-text">
                     <Link className="inv-plain" to={`/inventory/products/edit?id=${r.product.productId}`}>{r.product.title}</Link>
                   </span>
-                  {withAttributes && (
-                    <div className="ui-lrow-body">
-                      {attrs.length ? (
-                        <ul className="inv-chips">
-                          {attrs.map(([k, val]) => (
-                            <li key={k} title={`${k}: ${val}`}>
-                              <b>{k}</b> {String(val)}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                    </div>
-                  )}
+                  <div className="ui-lrow-body">
+                    {attrs.length ? (
+                      <ul className="inv-chips">
+                        {attrs.map(([k, val]) => (
+                          <li key={k} title={`${k}: ${val}`}>
+                            <b>{k}</b> {String(val)}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <span className="inv-none">No attributes</span>
+                    )}
+                  </div>
                   <span className="inv-num">{priceText(r.price, session?.currency)}</span>
-                  <span className={`inv-stock${stock > 0 ? '' : ' is-out'}`}>{stock > 0 ? `${stock} left` : 'Out of stock'}</span>
+                  <StockLabel count={stock} unit="in stock" />
                   <div className="ui-lrow-actions">
                     <MoreMenu
                       label={`Actions for ${r.title || r.sku}`}

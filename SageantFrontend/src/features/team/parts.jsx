@@ -2,23 +2,6 @@ import Icon from '@/shared/components/Icon.jsx'
 import { Link } from '@/shared/lib/nav.jsx'
 import { Sk } from '@/shared/components/ui/UiParts.jsx'
 
-// Shared list/form pieces now live in shared/components/ui; re-exported so Team pages import from one place.
-export {
-  setFlash,
-  takeFlash,
-  formatDate,
-  matches,
-  ConfirmButton,
-  MoreMenu,
-  ListSearch,
-  ListHeader,
-  ListColumns,
-  openRow,
-  RowsSkeleton,
-  FormSkeleton,
-  ListState,
-} from '@/shared/components/ui/UiParts.jsx'
-
 // "← All roles" link at the top of a create / edit page.
 export function BackLink({ to, label }) {
   return (

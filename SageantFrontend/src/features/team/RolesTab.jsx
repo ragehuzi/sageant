@@ -6,16 +6,8 @@ import { useSession } from '@/shared/lib/session.js'
 import { can, summarise } from '@/shared/lib/access.js'
 import { getQueryData, setQueryData, useQuery } from '@/shared/lib/cache.js'
 import { deleteRole, getRole, listRoles, roleKey, ROLES_KEY } from './api.js'
-import {
-  ConfirmButton,
-  ListColumns,
-  ListHeader,
-  ListState,
-  matches,
-  openRow,
-  RowsSkeleton,
-  takeFlash,
-} from './parts.jsx'
+import { ConfirmButton, ListColumns, ListHeader, ListState, RowsSkeleton } from '@/shared/components/ui/UiParts.jsx'
+import { matches, openRow, takeFlash } from '@/shared/components/ui/uiHelpers.js'
 
 const MENUS_SHOWN = 4
 

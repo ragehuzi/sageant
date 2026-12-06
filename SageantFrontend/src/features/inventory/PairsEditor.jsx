@@ -1,34 +1,10 @@
 import { useId, useRef } from 'react'
 import Icon from '@/shared/components/Icon.jsx'
+import { newRow } from './pairs.js'
 
 // A dynamic list of "header → detail" pairs, stored by the API as a JSON object.
 // Used for product specifications (Ram → 16 GB DDR4) and variant attributes (Colour → Black).
 // The parent keeps `rows` ([{ id, key, value }]) and passes `onChange`.
-
-let nextId = 1
-export const newRow = (key = '', value = '') => ({ id: nextId++, key, value })
-
-export function toRows(object) {
-  return Object.entries(object ?? {}).map(([key, value]) => newRow(key, value == null ? '' : String(value)))
-}
-
-// rows -> { object } or { error }. Empty rows are ignored; a half-filled row or a repeated header is an error.
-export function fromRows(rows, noun = 'row') {
-  const object = {}
-  const seen = new Set()
-  for (const r of rows) {
-    const key = r.key.trim()
-    const value = r.value.trim()
-    if (!key && !value) continue
-    if (!key) return { error: `Add a header for “${value}”, or remove that ${noun}.` }
-    if (!value) return { error: `Add a detail for “${key}”, or remove that ${noun}.` }
-    const lower = key.toLowerCase()
-    if (seen.has(lower)) return { error: `“${key}” is listed twice. Keep one.` }
-    seen.add(lower)
-    object[key] = value
-  }
-  return { object }
-}
 
 export default function PairsEditor({
   rows,
@@ -47,6 +23,12 @@ export default function PairsEditor({
   const listId = useId()
   const wrap = useRef(null)
 
+  // "ram" typed where "RAM" is already used becomes "RAM": one spelling per header.
+  const spelled = new Map(suggestions.map((s) => [s.toLowerCase(), s]))
+  const tidyKey = (r) => {
+    const fixed = spelled.get(r.key.trim().toLowerCase())
+    if (fixed && fixed !== r.key.trim()) onChange(rows.map((x) => (x.id === r.id ? { ...x, key: fixed } : x)))
+  }
   const patch = (id, field) => (e) => onChange(rows.map((r) => (r.id === id ? { ...r, [field]: e.target.value } : r)))
   const remove = (id) => onChange(rows.filter((r) => r.id !== id))
 
@@ -94,6 +76,7 @@ export default function PairsEditor({
                   type="text"
                   value={r.key}
                   onChange={patch(r.id, 'key')}
+                  onBlur={() => tidyKey(r)}
                   maxLength={maxKey}
                   placeholder={keyPlaceholder}
                   aria-label={`${keyLabel} ${i + 1}`}

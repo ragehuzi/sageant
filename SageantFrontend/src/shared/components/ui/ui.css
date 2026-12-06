@@ -555,7 +555,7 @@
   display: flex;
   flex-direction: column;
   width: min(100%, 34rem);
-  max-height: min(100%, 52rem);
+  max-height: min(calc(100dvh - 2rem), 52rem);
   border-radius: 1rem;
   background: var(--white);
   box-shadow: 0 24px 60px -20px rgb(22 64 59 / 0.55), 0 0 0 1px var(--line);
@@ -664,5 +664,13 @@
   .ui-dialog-x {
     width: 44px;
     height: 44px;
+  }
+}
+
+/* Phones: 16px text in boxes, so iOS does not zoom the page when one is focused */
+@media (max-width: 900px) {
+  .ui-search input {
+    min-height: 44px;
+    font-size: 1rem;
   }
 }

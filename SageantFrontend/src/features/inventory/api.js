@@ -42,8 +42,8 @@ export const deleteCategory = (id) => call(`/categories/${id}`, { method: 'DELET
 const PAGE = 50 // the API's largest page
 
 // Every product with this status, with its variants, stock and images (pages of 50 joined).
-// Items: { productId, title, status, categoryId, createdAt, images[], variants[] } and, once the API
-// sends them, `description` and `specifications` (and `attributes` on each variant).
+// Items: { productId, title, description, status, categoryId, specifications, createdAt,
+// images[] (the product's own), variants[] { variantId, sku, title, price, attributes, stock, images[] } }.
 // `search` is the API's own search (product title or any variant SKU, ignoring case).
 export async function listAllProducts(status, search = '') {
   const items = []
@@ -55,11 +55,17 @@ export async function listAllProducts(status, search = '') {
   return items
 }
 
-// One product with everything. Needs GET /products/{id}; returns null when the API doesn't have it yet.
+// One product with everything. The API has no GET /products/{id} today (it answers 405, since only
+// PATCH and DELETE exist on that address), so this returns null and the caller reads the product from
+// the lists, which now carry every field. After one 405 it stops asking. A 404 is not remembered:
+// it could also mean a product that really doesn't exist.
+let noSingleEndpoint = false
 export async function getProduct(id) {
+  if (noSingleEndpoint) return null
   try {
     return await call(`/products/${id}`)
   } catch (err) {
+    if (err.status === 405) noSingleEndpoint = true
     if (err.status === 404 || err.status === 405) return null
     throw err
   }

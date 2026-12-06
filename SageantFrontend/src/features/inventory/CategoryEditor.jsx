@@ -3,13 +3,14 @@ import Busy from '@/shared/components/Busy.jsx'
 import { Field, Notice } from '@/shared/components/form/FormParts.jsx'
 import SearchSelect from '@/shared/components/form/SearchSelect.jsx'
 import Icon from '@/shared/components/Icon.jsx'
-import { ConfirmButton, FormSkeleton, setFlash } from '@/shared/components/ui/UiParts.jsx'
+import { ConfirmButton, FormSkeleton } from '@/shared/components/ui/UiParts.jsx'
+import { setFlash } from '@/shared/components/ui/uiHelpers.js'
 import { Link, navigate } from '@/shared/lib/nav.jsx'
 import { useSession } from '@/shared/lib/session.js'
 import { can } from '@/shared/lib/access.js'
 import { invalidate, setQueryData, useQuery } from '@/shared/lib/cache.js'
 import { CATEGORIES_KEY, createCategory, deleteCategory, listCategories, updateCategory } from './api.js'
-import { descendantsOf, flatten, pathLabels } from './categoryTree.js'
+import { descendantsOf, flatten, pathLabels, productTotals } from './categoryTree.js'
 
 const MAX_NAME = 100
 const LIST = '/inventory/categories'
@@ -60,7 +61,7 @@ export default function CategoryEditor({ categoryId }) {
   const savedParent = category?.parentCategoryId == null ? '' : String(category.parentCategoryId)
   const nameValue = name ?? category?.categoryName ?? ''
   const parentValue = parent ?? savedParent
-  const count = category?.productCount ?? 0
+  const count = productTotals(categories ?? []).get(category?.categoryId)?.total ?? 0
 
   async function onSubmit(e) {
     e.preventDefault()

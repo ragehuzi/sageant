@@ -19,7 +19,8 @@ import {
   userKey,
   USERS_KEY,
 } from './api.js'
-import { FormSkeleton, setFlash } from './parts.jsx'
+import { FormSkeleton } from '@/shared/components/ui/UiParts.jsx'
+import { setFlash } from '@/shared/components/ui/uiHelpers.js'
 
 // users: full_name VARCHAR(150) NOT NULL, email VARCHAR(150) NOT NULL (unique everywhere),
 // password_hash NOT NULL (API: 8–100 characters), role_id NOT NULL, phone VARCHAR(20) NULL.

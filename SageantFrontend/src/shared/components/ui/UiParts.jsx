@@ -1,34 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Icon from '@/shared/components/Icon.jsx'
-import { navigate } from '@/shared/lib/nav.jsx'
 import './ui.css'
-
-// A one-time message carried from one page to the next ("Ali Khan added.").
-// kind: 'success' (default), 'info' or 'error'. takeFlash() returns { text, kind } or null.
-let flash = null
-export function setFlash(text, kind = 'success') {
-  flash = { text, kind }
-}
-export function takeFlash() {
-  const message = flash
-  flash = null
-  return message
-}
-
-// "Last signed in 3 Mar 2026, 14:05" style dates in the person's own locale.
-export function formatDate(value) {
-  if (!value) return ''
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-}
-
-// Case-insensitive "every word appears" filter for the small search boxes.
-export function matches(query, ...fields) {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const text = fields.filter(Boolean).join(' ').toLowerCase()
-  return words.every((w) => text.includes(w))
-}
 
 // A destructive action that asks once inline before it runs: "Delete" → "Delete? Yes / No".
 export function ConfirmButton({ label, question, yes = 'Yes', onConfirm, disabled, title }) {
@@ -217,16 +189,6 @@ export function ListColumns({ columns }) {
       ))}
     </div>
   )
-}
-
-// Clicking anywhere on a row opens the record (as in Odoo), except on its own links and buttons.
-// Keyboard users use the name link in the row, so the row itself needs no focus.
-export function openRow(to) {
-  return (e) => {
-    if (e.target.closest('a, button, input, label')) return
-    if (window.getSelection()?.toString()) return // don't open while selecting text
-    navigate(to)
-  }
 }
 
 // ---------- Skeletons: the page's shape in grey while it loads the first time ----------
