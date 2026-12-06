@@ -1,6 +1,6 @@
 # Sageant API
 
-Last updated: 7 Dec 2026. 60 endpoints. This file lists what the code does today (read from `Controllers/`).
+Last updated: 7 Dec 2026. 62 endpoints. This file lists what the code does today (read from `Controllers/`).
 
 - **Local:** `https://localhost:7232` or `http://localhost:5131` (Swagger UI: `/sageant`, Development only)
 - **Azure:** `https://sageant-api-gfeyeddhhsbcdvcr.eastasia-01.azurewebsites.net`
@@ -154,6 +154,14 @@ Code: [Controllers/CustomersController.cs](Controllers/CustomersController.cs)
 | 58 | POST | [/customers](#cus-create) | org/user | Create a customer |
 | 59 | PATCH | [/customers/{id}](#cus-patch) | org/user | Update a customer (only fields sent) |
 | 60 | DELETE | [/customers/{id}](#cus-delete) | org/user | Delete a customer with no orders |
+
+### Notifications
+Code: [Controllers/NotificationsController.cs](Controllers/NotificationsController.cs)
+
+| # | Method | Route | Auth | What it does |
+|---|---|---|---|---|
+| 61 | GET | [/notifications](#not-list) | org/user | List notifications, newest first |
+| 62 | POST | [/notifications](#not-create) | org/user | Create a notification |
 
 ---
 
@@ -1304,3 +1312,48 @@ Send only the fields to change (same rules as POST). To clear a field send its f
 ### 60. DELETE /customers/{id}
 
 **Response `204`**. **Errors:** `404`, `409` the customer has orders
+
+---
+
+## Notifications
+
+Notifications of the org (from the token), shown in the bell. Any valid token works for now. A notification is shown as:
+`{ "notificationId", "title", "link", "isRead", "createdAt" }`
+
+### Automatic notifications
+After every successful create, update and delete the API adds a notification by itself (same `notifications` table). The code is `NotificationsController.Add`, called from each controller after its save. If adding the notification fails, the action itself still succeeds. Titles are cut at 200 characters, and secrets are never named. "updated: ..." lists only the fields that were sent.
+
+| Action | Title example | Link |
+|---|---|---|
+| Order created / updated / deleted | `Order #12 created (total PKR 970,000.00)`, `Order #12 updated: orderStatus, note`, `Order #12 deleted` | `/orders/edit?id=12` (none when deleted) |
+| Order item added / updated / removed | `Item "Dell Latitude" added to order #12`, `... updated: quantity`, `... removed from order #12` | `/orders/edit?id=12` |
+| Product created / updated / deleted | `Product "Dell Latitude" created`, `... updated: title, status` | `/inventory/products/edit?id=5` (none when deleted) |
+| Variant created / updated / deleted | `Variant CZ-LAP-003 (Dell Latitude) created`, `... updated: price` | `/inventory/variants/edit?product=5&id=7` (none when deleted) |
+| Product image added / updated / removed | `Image added to product "Dell Latitude"` | `/inventory/products/edit?id=5` |
+| Customer created / updated / deleted | `Customer Ali Khan created`, `... updated: phone` (name, else email, else phone, else id) | `/customers/edit?id=3` (none when deleted) |
+| Stock updated | `Stock of CZ-LAP-003 updated: on hand 50, reserved 0` | `/inventory/variants/edit?product=5&id=7` |
+| Low stock (available is 5 or less after a stock update) | `Low stock: CZ-LAP-003 has 4 available` | same as stock |
+| Shopify integration created / updated | `Shopify integration created for my-store.myshopify.com`, `... updated: status` | `/shopify` |
+
+<a id="not-list"></a>
+### 61. GET /notifications
+
+| Query | Meaning |
+|---|---|
+| page, pageSize | default 1 and 20, pageSize 1 to 50 |
+
+Newest first. **Response `200`:** `{ "page", "pageSize", "totalCount", "items": [ notification, ... ] }`
+
+**Errors:** `400` bad page or pageSize
+
+---
+
+<a id="not-create"></a>
+### 62. POST /notifications
+
+| Field | Rule |
+|---|---|
+| title | required, max 200, cannot be empty |
+| link | optional, max 255, the page opened on click, e.g. `/orders/1042` |
+
+`isRead` starts as `false`. **Response `201`:** the notification. **Errors:** `400`

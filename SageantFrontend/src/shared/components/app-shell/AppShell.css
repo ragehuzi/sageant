@@ -913,3 +913,82 @@ a.shell-link:focus-visible {
 .shell-topbar .shell-progress span {
   background: linear-gradient(90deg, transparent, var(--mint-soft) 30%, var(--jade) 70%, transparent);
 }
+
+/* ---------- Notifications bell ---------- */
+.shell-bell {
+  position: relative;
+}
+
+.shell-bell-badge {
+  position: absolute;
+  top: 0.125rem;
+  right: 0.0625rem;
+  display: grid;
+  place-items: center;
+  min-width: 1.0625rem;
+  height: 1.0625rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--terracotta);
+  color: var(--white);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.shell-notes-list {
+  display: grid;
+  max-height: min(24rem, 60dvh);
+  margin: 0;
+  padding: 0.25rem 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.shell-notes-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.shell-notes-list li.is-new {
+  background: color-mix(in srgb, var(--mint-soft) 55%, var(--white));
+}
+
+.shell-note {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.625rem;
+  border-radius: 0.5rem;
+  color: var(--teal);
+  text-decoration: none;
+}
+
+a.shell-note:hover,
+a.shell-note:focus-visible {
+  background: var(--mint-soft);
+}
+
+.shell-note-title {
+  font-size: 0.875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.shell-note-time {
+  font-size: 0.75rem;
+  color: var(--slate);
+}
+
+.shell-notes-all {
+  display: block;
+  padding: 0.625rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+  font-weight: 650;
+  text-align: center;
+  color: var(--jade-strong);
+  text-decoration: none;
+}
+
+.shell-notes-all:hover {
+  text-decoration: underline;
+}

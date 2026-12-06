@@ -332,3 +332,14 @@ CREATE TABLE shopify_integrations (
     created_at              TIMESTAMPTZ  NOT NULL DEFAULT now(),
     updated_at              TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
+
+CREATE TABLE notifications (
+    notification_id  BIGSERIAL PRIMARY KEY,
+    org_id           BIGINT       NOT NULL REFERENCES organisations(org_id),
+    title            VARCHAR(200) NOT NULL,   -- "Order #1042 has a shortage"
+    link             VARCHAR(255),            -- "/orders/1042", opened on click
+    is_read          BOOLEAN      NOT NULL DEFAULT FALSE,
+    created_at       TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+CREATE INDEX ix_notifications_org_time ON notifications (org_id, created_at DESC);

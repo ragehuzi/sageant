@@ -113,6 +113,8 @@ namespace SageantWebApi.Controllers
             if (!await TrySave())
                 return Conflict(new { message = "This email or phone already exists in your organisation." });
 
+            await NotificationsController.Add(_db, OrgId, $"Customer {Label(customer)} created", $"/customers/edit?id={customer.CustomerId}");
+
             return StatusCode(StatusCodes.Status201Created, ToResponse(customer, 0));
         }
 
@@ -174,6 +176,12 @@ namespace SageantWebApi.Controllers
             if (!await TrySave())
                 return Conflict(new { message = "This email or phone already exists in your organisation." });
 
+            var changed = NotificationsController.Fields(
+                ("fullName", req.FullName is not null || rName), ("email", req.Email is not null || rEmail),
+                ("phone", req.Phone is not null || rPhone), ("defaultAddress", req.DefaultAddress is not null || rAddress),
+                ("notes", req.Notes is not null || rNotes));
+            await NotificationsController.Add(_db, OrgId, $"Customer {Label(customer)} updated: {changed}", $"/customers/edit?id={id}");
+
             return Ok(ToResponse(customer, await OrderCount(id)));
         }
 
@@ -192,8 +200,13 @@ namespace SageantWebApi.Controllers
 
             _db.Customers.Remove(customer);
             await _db.SaveChangesAsync();
+
+            await NotificationsController.Add(_db, OrgId, $"Customer {Label(customer)} deleted");
             return NoContent();
         }
+
+        // name, else email, else phone, else the id
+        private static string Label(Customer c) => c.FullName ?? c.Email ?? c.PhoneE164 ?? $"#{c.CustomerId}";
 
         private Task<int> OrderCount(long customerId) =>
             _db.Orders.CountAsync(o => o.OrgId == OrgId && o.CustomerId == customerId);

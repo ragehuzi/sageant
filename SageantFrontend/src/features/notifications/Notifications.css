@@ -1,0 +1,76 @@
+/* ---------- Notifications page ---------- */
+.not-tab {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.not-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.not-row {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-height: 3.75rem;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.not-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--mint-soft);
+  color: var(--jade-strong);
+}
+
+.not-mark .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.not-text {
+  display: grid;
+  flex: 1;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.not-title {
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  color: var(--teal);
+}
+
+.not-time {
+  font-size: 0.8125rem;
+  color: var(--slate);
+}
+
+.not-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}
+
+@media (max-width: 640px) {
+  .not-row {
+    flex-wrap: wrap;
+  }
+
+  .not-row .btn {
+    margin-left: 3.125rem;
+  }
+}

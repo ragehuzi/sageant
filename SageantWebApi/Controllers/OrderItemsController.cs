@@ -77,6 +77,8 @@ namespace SageantWebApi.Controllers
             order.UpdatedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync();
 
+            await NotificationsController.Add(_db, OrgId, $"Item \"{item.Title}\" added to order #{orderId}", $"/orders/edit?id={orderId}");
+
             return StatusCode(StatusCodes.Status201Created, new { item = ToResponse(item), orderTotals = Totals(order) });
         }
 
@@ -132,6 +134,12 @@ namespace SageantWebApi.Controllers
             order.UpdatedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync();
 
+            var changed = NotificationsController.Fields(
+                ("title", req.Title is not null), ("sku", req.Sku is not null || removeSku), ("quantity", req.Quantity is not null),
+                ("unitPrice", req.UnitPrice is not null), ("discountTotal", req.DiscountTotal is not null));
+            await NotificationsController.Add(_db, OrgId,
+                $"Item \"{item.Title}\" of order #{item.OrderId} updated: {changed}", $"/orders/edit?id={item.OrderId}");
+
             return Ok(new { item = ToResponse(item), orderTotals = Totals(order) });
         }
 
@@ -159,6 +167,9 @@ namespace SageantWebApi.Controllers
             _db.OrderItems.Remove(item);
             order.UpdatedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync();
+
+            await NotificationsController.Add(_db, OrgId,
+                $"Item \"{item.Title}\" removed from order #{item.OrderId}", $"/orders/edit?id={item.OrderId}");
             return NoContent();
         }
 

@@ -58,6 +58,9 @@ namespace SageantWebApi.Controllers
             if (!await TrySave())
                 return Conflict(new { message = "This SKU already exists in your organisation." });
 
+            await NotificationsController.Add(_db, OrgId,
+                $"Variant {variant.Sku} ({await ProductTitle(productId)}) created", VariantLink(variant));
+
             return StatusCode(StatusCodes.Status201Created, ToResponse(variant));
         }
 
@@ -106,6 +109,12 @@ namespace SageantWebApi.Controllers
             if (!await TrySave())
                 return Conflict(new { message = "This SKU already exists in your organisation." });
 
+            var changed = NotificationsController.Fields(
+                ("sku", req.Sku is not null), ("title", req.Title is not null || removeTitle),
+                ("price", req.Price is not null), ("attributes", req.Attributes is not null));
+            await NotificationsController.Add(_db, OrgId,
+                $"Variant {variant.Sku} ({await ProductTitle(variant.ProductId)}) updated: {changed}", VariantLink(variant));
+
             return Ok(ToResponse(variant));
         }
 
@@ -125,10 +134,20 @@ namespace SageantWebApi.Controllers
             if (imageCount > 0)
                 return Conflict(new { message = $"This variant still has {imageCount} image(s). Delete them first." });
 
+            var productTitle = await ProductTitle(variant.ProductId);
+
             _db.ProductVariants.Remove(variant);
             await _db.SaveChangesAsync();
+
+            await NotificationsController.Add(_db, OrgId, $"Variant {variant.Sku} ({productTitle}) deleted");
             return NoContent();
         }
+
+        // title of the product, for notification text
+        private async Task<string?> ProductTitle(long productId) =>
+            await _db.Products.AsNoTracking().Where(p => p.OrgId == OrgId && p.ProductId == productId).Select(p => p.Title).FirstOrDefaultAsync();
+
+        private static string VariantLink(ProductVariant v) => $"/inventory/variants/edit?product={v.ProductId}&id={v.VariantId}";
 
         private static object ToResponse(ProductVariant v) => new
         {

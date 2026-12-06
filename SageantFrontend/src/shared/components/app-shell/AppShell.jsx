@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { Link, navigate, useRoute } from '@/shared/lib/nav.jsx'
 import { clearSession, useSession } from '@/shared/lib/session.js'
 import { refreshSession } from '@/shared/lib/organisation.js'
-import { useIsFetching } from '@/shared/lib/cache.js'
+import { useIsFetching, useQuery } from '@/shared/lib/cache.js'
+import { fullTime, getSeen, listLatestNotifications, markSeen, NOTES_BELL_KEY, timeAgo } from '@/shared/lib/notifications.js'
 import { can, menuFor, TEAM_MENU, whoIs } from '@/shared/lib/access.js'
 import Icon from '@/shared/components/Icon.jsx'
 import OrgAvatar from '@/shared/components/OrgAvatar.jsx'
@@ -55,31 +56,72 @@ function usePopover() {
 
 function Notifications() {
   const pop = usePopover()
+  const session = useSession()
+  const { data, error, isLoading, refetch } = useQuery(NOTES_BELL_KEY, listLatestNotifications, { staleMs: 60_000 })
+  const [seen, setSeen] = useState(() => getSeen(session))
+  const items = data?.items ?? []
+  const fresh = items.filter((n) => new Date(n.createdAt).getTime() > seen).length
+
+  // opening the bell refreshes the list and counts what is on screen as seen
+  const { open, setOpen } = pop
+  useEffect(() => {
+    if (!open) return
+    refetch().catch(() => {})
+    markSeen(session)
+    return () => setSeen(Date.now()) // however it closes (button, outside click, a link), what was shown is now seen
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <div className="shell-pop-wrap">
       <button
         ref={pop.button}
         type="button"
-        className="shell-icon-btn"
-        aria-label="Notifications"
-        aria-expanded={pop.open}
+        className="shell-icon-btn shell-bell"
+        aria-label={fresh ? `Notifications, ${fresh} new` : 'Notifications'}
+        aria-expanded={open}
         aria-haspopup="dialog"
-        onClick={() => pop.setOpen((o) => !o)}
+        onClick={() => setOpen((o) => !o)}
       >
         <Icon name="bell" />
+        {fresh > 0 && !open && <span className="shell-bell-badge" aria-hidden="true">{fresh > 9 ? '9+' : fresh}</span>}
       </button>
-      {pop.open && (
+      {open && (
         <div ref={pop.box} className="shell-pop shell-pop--notes" role="dialog" aria-label="Notifications">
           <div className="shell-pop-head">
             <span>Notifications</span>
           </div>
-          <div className="shell-notes-empty">
-            <span className="shell-notes-mark" aria-hidden="true">
-              <Icon name="bell" />
-            </span>
-            <strong>You're all caught up</strong>
-            <span>Alerts about orders, stock and agent runs will show up here.</span>
-          </div>
+          {isLoading ? (
+            <div className="shell-notes-empty" aria-busy="true"><span>Loading…</span></div>
+          ) : error && !data ? (
+            <div className="shell-notes-empty"><strong>Couldn't load</strong><span>{error.message}</span></div>
+          ) : items.length === 0 ? (
+            <div className="shell-notes-empty">
+              <span className="shell-notes-mark" aria-hidden="true">
+                <Icon name="bell" />
+              </span>
+              <strong>You're all caught up</strong>
+              <span>Changes to orders, stock and customers will show up here.</span>
+            </div>
+          ) : (
+            <ul className="shell-notes-list">
+              {items.map((n) => {
+                const body = (
+                  <>
+                    <span className="shell-note-title">{n.title}</span>
+                    <span className="shell-note-time" title={fullTime(n.createdAt)}>{timeAgo(n.createdAt)}</span>
+                  </>
+                )
+                return (
+                  <li key={n.notificationId} className={new Date(n.createdAt).getTime() > seen ? 'is-new' : ''}>
+                    {n.link ? <Link to={n.link} className="shell-note" onClick={() => setOpen(false)}>{body}</Link> : <div className="shell-note">{body}</div>}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          <Link to="/notifications" className="shell-notes-all" onClick={() => setOpen(false)}>
+            View all notifications
+          </Link>
         </div>
       )}
     </div>

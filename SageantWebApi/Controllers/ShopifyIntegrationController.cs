@@ -83,6 +83,8 @@ namespace SageantWebApi.Controllers
             if (!await TrySave())
                 return Conflict(new { message = "This shop domain is already connected, or the organisation already has an integration." });
 
+            await NotificationsController.Add(_db, OrgId, $"Shopify integration created for {integration.ShopDomain}", "/shopify");
+
             return StatusCode(StatusCodes.Status201Created, ToResponse(integration));
         }
 
@@ -144,6 +146,11 @@ namespace SageantWebApi.Controllers
 
             if (!await TrySave())
                 return Conflict(new { message = "This shop domain is already connected to another organisation." });
+
+            var changed = NotificationsController.Fields(
+                ("shopDomain", req.ShopDomain is not null), ("apiVersion", req.ApiVersion is not null),
+                ("clientId", req.ClientId is not null), ("clientSecret", req.ClientSecret is not null), ("status", req.Status is not null));
+            await NotificationsController.Add(_db, OrgId, $"Shopify integration updated: {changed}", "/shopify");
 
             return Ok(ToResponse(integration));
         }

@@ -140,6 +140,9 @@ namespace SageantWebApi.Controllers
                 throw;
             }
 
+            await NotificationsController.Add(_db, OrgId,
+                $"Image added to product \"{await ProductTitle(productId)}\"", $"/inventory/products/edit?id={productId}");
+
             return StatusCode(StatusCodes.Status201Created, ToResponse(image));
         }
 
@@ -176,6 +179,11 @@ namespace SageantWebApi.Controllers
             }
 
             await _db.SaveChangesAsync();
+
+            var changed = NotificationsController.Fields(("isPrimary", req.IsPrimary is not null), ("sortOrder", req.SortOrder is not null));
+            await NotificationsController.Add(_db, OrgId,
+                $"Image of product \"{await ProductTitle(image.ProductId)}\" updated: {changed}", $"/inventory/products/edit?id={image.ProductId}");
+
             return Ok(ToResponse(image));
         }
 
@@ -207,8 +215,15 @@ namespace SageantWebApi.Controllers
 
             // delete the file only after the save worked
             await DeleteBlob(Container(), key);
+
+            await NotificationsController.Add(_db, OrgId,
+                $"Image removed from product \"{await ProductTitle(image.ProductId)}\"", $"/inventory/products/edit?id={image.ProductId}");
             return NoContent();
         }
+
+        // title of the product, for notification text
+        private async Task<string?> ProductTitle(long productId) =>
+            await _db.Products.AsNoTracking().Where(p => p.OrgId == OrgId && p.ProductId == productId).Select(p => p.Title).FirstOrDefaultAsync();
 
         private object ToResponse(ProductImage i) => new
         {

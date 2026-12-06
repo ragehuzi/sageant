@@ -246,6 +246,8 @@ namespace SageantWebApi.Controllers
             _db.Products.Add(product);
             await _db.SaveChangesAsync();
 
+            await NotificationsController.Add(_db, OrgId, $"Product \"{product.Title}\" created", $"/inventory/products/edit?id={product.ProductId}");
+
             return StatusCode(StatusCodes.Status201Created, ToResponse(product));
         }
 
@@ -309,6 +311,12 @@ namespace SageantWebApi.Controllers
             product.UpdatedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync();
 
+            var changed = NotificationsController.Fields(
+                ("title", req.Title is not null), ("description", req.Description is not null || removeDescription),
+                ("category", req.CategoryId is not null || removeCategory), ("status", req.Status is not null),
+                ("specifications", req.Specifications is not null));
+            await NotificationsController.Add(_db, OrgId, $"Product \"{product.Title}\" updated: {changed}", $"/inventory/products/edit?id={id}");
+
             return Ok(ToResponse(product));
         }
 
@@ -338,6 +346,8 @@ namespace SageantWebApi.Controllers
             var container = Container();
             foreach (var key in keys)
                 await DeleteBlob(container, key);
+
+            await NotificationsController.Add(_db, OrgId, $"Product \"{product.Title}\" deleted");
 
             return NoContent();
         }

@@ -18,6 +18,8 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<InventoryLevel> InventoryLevels { get; set; }
 
+    public virtual DbSet<Notification> Notifications { get; set; }
+
     public virtual DbSet<Order> Orders { get; set; }
 
     public virtual DbSet<OrderItem> OrderItems { get; set; }
@@ -144,6 +146,33 @@ public partial class AppDbContext : DbContext
                 .HasForeignKey<InventoryLevel>(d => new { d.OrgId, d.VariantId })
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("inventory_levels_org_id_variant_id_fkey");
+        });
+
+        modelBuilder.Entity<Notification>(entity =>
+        {
+            entity.HasKey(e => e.NotificationId).HasName("notifications_pkey");
+
+            entity.ToTable("notifications");
+
+            entity.HasIndex(e => new { e.OrgId, e.CreatedAt }, "ix_notifications_org_time").IsDescending(false, true);
+
+            entity.Property(e => e.NotificationId).HasColumnName("notification_id");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("created_at");
+            entity.Property(e => e.IsRead).HasColumnName("is_read");
+            entity.Property(e => e.Link)
+                .HasMaxLength(255)
+                .HasColumnName("link");
+            entity.Property(e => e.OrgId).HasColumnName("org_id");
+            entity.Property(e => e.Title)
+                .HasMaxLength(200)
+                .HasColumnName("title");
+
+            entity.HasOne(d => d.Org).WithMany(p => p.Notifications)
+                .HasForeignKey(d => d.OrgId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("notifications_org_id_fkey");
         });
 
         modelBuilder.Entity<Order>(entity =>

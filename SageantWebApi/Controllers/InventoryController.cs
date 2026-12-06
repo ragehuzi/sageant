@@ -14,6 +14,9 @@ namespace SageantWebApi.Controllers
     [ApiController]
     public class InventoryController : ControllerBase
     {
+        // 5 or fewer available is low stock (same number as the dashboard)
+        private const int LowStock = 5;
+
         private readonly AppDbContext _db;
 
         public InventoryController(AppDbContext db)
@@ -32,7 +35,11 @@ namespace SageantWebApi.Controllers
             if (req.OnHand is null && req.Reserved is null && req.CostPrice is null)
                 return BadRequest(new { message = "Nothing to update." });
 
-            if (!await _db.ProductVariants.AnyAsync(v => v.OrgId == OrgId && v.VariantId == variantId))
+            var variant = await _db.ProductVariants.AsNoTracking()
+                .Where(v => v.OrgId == OrgId && v.VariantId == variantId)
+                .Select(v => new { v.Sku, v.ProductId })
+                .FirstOrDefaultAsync();
+            if (variant is null)
                 return NotFound(new { message = "Variant not found." });
 
             var stock = await _db.InventoryLevels.FirstOrDefaultAsync(i => i.OrgId == OrgId && i.VariantId == variantId);
@@ -49,12 +56,19 @@ namespace SageantWebApi.Controllers
 
             await _db.SaveChangesAsync();
 
+            var link = $"/inventory/variants/edit?product={variant.ProductId}&id={variantId}";
+            var available = stock.OnHand - stock.Reserved;
+            await NotificationsController.Add(_db, OrgId,
+                $"Stock of {variant.Sku} updated: on hand {stock.OnHand}, reserved {stock.Reserved}", link);
+            if (available <= LowStock)
+                await NotificationsController.Add(_db, OrgId, $"Low stock: {variant.Sku} has {available} available", link);
+
             return Ok(new
             {
                 stock.VariantId,
                 stock.OnHand,
                 stock.Reserved,
-                available = stock.OnHand - stock.Reserved,
+                available,
                 stock.CostPrice,
                 stock.UpdatedAt
             });
