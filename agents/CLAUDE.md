@@ -40,8 +40,12 @@ This folder connects a Hugging Face LLM API to the Sageant backend API. The LLM 
 |---|---|
 | Language | Python |
 | Framework | **Simple for now** (plain Python, no agent framework). CrewAI later for tool calling. Do not add CrewAI/LangChain/LangGraph yet. |
-| Hugging Face access | **Not decided.** Ask before choosing (Inference Providers vs `huggingface_hub`, model name, tool-calling support). |
-| Backend auth | A **separate dedicated team-member user** for the agent (user token via `POST /users/login`, needs `orgId`, email, password). I will give the email and password later. Until then, do not write login code with made-up credentials; credentials come from environment variables only. |
+| Hugging Face access | `huggingface_hub` `InferenceClient.chat_completion` with `tools` (decided 7 Dec). Provider in `HF_PROVIDER`, key in `LLM_API_KEY` (falls back to `HF_TOKEN`). 7 Dec: HF credits ran out (402), and Groq is no longer a Hugging Face provider (HF mapping lists no Groq). So the agent calls **Groq directly**: `LLM_BASE_URL=https://api.groq.com/openai/v1`, Groq's own key in `LLM_API_KEY` (billed by Groq), `HF_MODEL` = Groq's own model name. With `LLM_BASE_URL` set, `HF_PROVIDER` is not used. Never put a Groq key in `HF_TOKEN`. |
+| Model | Open source, name in `HF_MODEL`, not hardcoded. With Groq: Groq's own model name, one that supports tool calling (check the Groq console). History: `Qwen/Qwen2.5-72B-Instruct`, then `Qwen/Qwen4-35B-A3B` (both via HF, stopped by 402). |
+| Backend calls | `requests`, following API.md. Base URL in `SAGEANT_BASE_URL`. |
+| Interface | No web framework. `server.py` (Python built-in `ThreadingHTTPServer`): `POST /chat` with `Authorization: Bearer <signed-in token>` and `{messages}` -> `{reply}`. Host, port and CORS origins from `.env`. The floating chat in `SageantFrontend` calls it (dev: Vite proxy `/agent`; deployed: `VITE_AGENT_URL`). |
+| Backend auth | **The signed-in person's own token** (decided 7 Dec, replaces the czone agent user). The browser sends it, the agent calls the API as that person, so each org sees only its data. No agent login, no agent password. A `401` from the API ends the chat request with "sign in again". |
+| Customer | No customer endpoint. An order is a guest order (no `customerId`) unless the user gives a customer id; the API returns `400` if it does not exist. |
 | Agent rule | The agent acts only through the backend API. It never touches the database. |
 
 ## 6. Allow-listed API tools (only these)
@@ -81,8 +85,9 @@ Not allowed for now: order update/delete, order items endpoints, any product/cat
 
 ## 9. Open items
 
-1. Choose how to call Hugging Face and which model (discuss with me).
-2. Agent user: I create it and give email/password later.
-3. Project layout (files, dependencies, how the user talks to the agent: CLI or HTTP). Ask before creating.
-4. Customer lookup for orders (no API for it yet).
+1. (done 7 Dec) Hugging Face: `huggingface_hub` + `Qwen/Qwen4-35B-A3B`.
+2. (done 7 Dec) Auth: signed-in person's token, no agent user.
+3. (done 7 Dec) Layout: `config.py`, `sageant_api.py`, `tools.py`, `agent.py`, `server.py`, `requirements.txt`, `.env.example`. Chat UI: floating button in `SageantFrontend`.
+6. Deploy `server.py` on a public host (e.g. a Python web app on Azure), set `AGENT_HOST=0.0.0.0`, `AGENT_ALLOWED_ORIGINS=<Vercel domain>`, and `VITE_AGENT_URL` on Vercel.
+4. Customer lookup for orders: guest orders until a customer endpoint exists.
 5. Later: move tool calling to CrewAI.

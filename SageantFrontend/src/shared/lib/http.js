@@ -25,10 +25,12 @@ function messageFrom(data, status) {
 }
 
 // path starts with /api, for example "/api/sageant/organisation/login".
+// A full address (https://...) is used as it is, e.g. the agent service (shared/lib/agent.js).
 export async function request(path, options = {}) {
+  const url = /^https?:\/\//.test(path) ? path : `${BASE}${path}`
   let res
   try {
-    res = await fetch(`${BASE}${path}`, options)
+    res = await fetch(url, options)
   } catch {
     throw new ApiError("Can't reach the server. Check your connection and try again.", 0)
   }
