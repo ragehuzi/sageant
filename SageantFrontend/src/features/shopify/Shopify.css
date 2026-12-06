@@ -289,3 +289,107 @@
     width: 100%;
   }
 }
+
+/* ---------- Latest orders (read live from Shopify) ---------- */
+.shop-record .ui-record-name a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.shop-record .ui-record-name a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.shop-orders {
+  margin-top: 1.5rem;
+}
+
+.shop-orders-head {
+  margin-bottom: 0.75rem;
+}
+
+.shop-orders-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--teal);
+}
+
+.shop-orders-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+/* Small order tile in the icon column, like the store tile */
+.shop-otile {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  background: var(--mint-soft);
+  color: var(--jade-strong);
+}
+
+.shop-otile .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* Long names and item lists stay on one line; the full text is in the title */
+.shop-clip {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shop-num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Payment over fulfilment, as words (no colour-only status) */
+.shop-ostat {
+  display: grid;
+  gap: 0.125rem;
+  font-size: 0.875rem;
+  color: var(--slate);
+}
+
+.shop-ostat > span:first-child {
+  font-weight: 600;
+  color: var(--teal);
+}
+
+.shop-note {
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+}
+
+/* Phones: no heading row; each order stacks under its tile */
+@media (max-width: 600px) {
+  .shop-orders .ui-lcols {
+    display: none;
+  }
+
+  .shop-orows .ui-lrow {
+    grid-template-columns: 2rem minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .shop-orows .ui-lrow > :nth-child(n + 3) {
+    grid-column: 2;
+  }
+
+  .shop-orows .shop-num {
+    text-align: left;
+  }
+
+  .shop-orows .shop-clip {
+    white-space: normal;
+  }
+}
