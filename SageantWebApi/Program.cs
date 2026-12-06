@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using SageantWebApi.Data;
+using SageantWebApi.Integrations.Shopify;
 
 try { DotNetEnv.Env.TraversePath().Load(); }
 catch (FileNotFoundException) { }   // on Azure there is no .env file, so ignore it
@@ -17,6 +18,10 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+
+// Shopify calls give up after 15 seconds; one ShopifyClient so cached tokens are reused
+builder.Services.AddHttpClient("shopify", c => c.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddSingleton<ShopifyClient>();
 
 // JWT settings come from .env locally and from App settings on Azure
 var jwtKey = builder.Configuration["Jwt:Key"];
