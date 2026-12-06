@@ -1,0 +1,366 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import Busy from '@/shared/components/Busy.jsx'
+import { Field, Notice } from '@/shared/components/form/FormParts.jsx'
+import SearchSelect from '@/shared/components/form/SearchSelect.jsx'
+import Icon from '@/shared/components/Icon.jsx'
+import Dialog from '@/shared/components/ui/Dialog.jsx'
+import { ConfirmButton, FormSkeleton, ListColumns, setFlash, takeFlash } from '@/shared/components/ui/UiParts.jsx'
+import { Link, navigate } from '@/shared/lib/nav.jsx'
+import { useSession } from '@/shared/lib/session.js'
+import { can } from '@/shared/lib/access.js'
+import { useQuery } from '@/shared/lib/cache.js'
+import { CATEGORIES_KEY, createProduct, deleteProduct, deleteVariant, listCategories, STATUS_LABEL, STATUSES, updateProduct } from './api.js'
+import ImageManager from './ImageManager.jsx'
+import PairsEditor, { fromRows, toRows } from './PairsEditor.jsx'
+import { StatusChip, Thumb } from './parts.jsx'
+import { categoryPaths, changeProduct, commitProduct, forgetProduct, mergeSaved, primaryImage, recheckProducts, stockOf, thumbOf, useProduct } from './store.js'
+import VariantForm from './VariantForm.jsx'
+import { priceText } from './format.js'
+
+// products: title VARCHAR(255) NOT NULL, description TEXT, category_id (optional), status ACTIVE/DRAFT/ARCHIVED,
+// specifications JSONB (header -> detail, any headers).
+const MAX_TITLE = 255
+const SPEC_HINTS = ['Brand', 'Model', 'Processor', 'RAM', 'Storage', 'Display', 'Graphics', 'Battery', 'Weight', 'Warranty', 'Material', 'Dimensions']
+const VARIANT_COLS = '3rem minmax(9rem, 1.3fr) minmax(0, 1.4fr) 6.5rem 5.5rem 6.5rem'
+
+const sameObject = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
+
+// Full page to create a product (/inventory/products/new) or open one (/inventory/products/edit?id=5):
+// details, specifications, images and variants in one form view. Images and variants are saved as
+// soon as they're added (they need a saved product), the rest with "Save changes".
+export default function ProductEditor({ productId }) {
+  const session = useSession()
+  const editing = productId != null
+  const canUpdate = can(session, 'inventory', 'update')
+  const canCreate = can(session, 'inventory', 'create')
+  const canDelete = can(session, 'inventory', 'delete')
+  const editable = editing ? canUpdate : canCreate
+
+  const productQ = useProduct(editing ? productId : null)
+  const catQ = useQuery(CATEGORIES_KEY, listCategories)
+  const product = editing ? productQ.data ?? null : null
+  const loadError = (editing && !product && productQ.error?.message) || (!catQ.data && catQ.error?.message) || ''
+
+  const [form, setForm] = useState({ title: '', description: '', categoryId: '', status: 'ACTIVE' })
+  const [rows, setRows] = useState([])
+  const [specsTouched, setSpecsTouched] = useState(false)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [flash] = useState(() => takeFlash())
+  const [dialog, setDialog] = useState(null) // null | { variantId: number | null, created?: boolean }
+  const [variantError, setVariantError] = useState('')
+
+  // Fill once, when the product first arrives (a background refresh never undoes typing).
+  const filled = useRef(false)
+  useEffect(() => {
+    if (!product || filled.current) return
+    filled.current = true
+    setForm({
+      title: product.title,
+      description: product.description ?? '',
+      categoryId: product.categoryId == null ? '' : String(product.categoryId),
+      status: product.status,
+    })
+    setRows(toRows(product.specifications))
+  }, [product])
+
+  const specsKnown = !editing || product?.specifications !== undefined
+  const descriptionKnown = !editing || product?.description !== undefined
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e?.target ? e.target.value : e }))
+
+  const categories = useMemo(() => categoryPaths(catQ.data), [catQ.data])
+  const categoryOptions = useMemo(
+    () => [{ value: '', label: 'No category' }, ...categories.map((c) => ({ value: String(c.categoryId), label: c.path }))],
+    [categories],
+  )
+  const categoryName = (id) => categories.find((c) => c.categoryId === id)?.path
+
+  function problem() {
+    if (!form.title.trim()) return 'Enter the product name.'
+    return fromRows(rows, 'specification').error ?? ''
+  }
+
+  async function onSubmit(e) {
+    e.preventDefault()
+    const p = problem()
+    if (p) return setError(p)
+    const specifications = fromRows(rows, 'specification').object
+    setSaving(true)
+    setError('')
+    try {
+      if (!editing) {
+        const body = { title: form.title.trim(), status: form.status, specifications }
+        if (form.description.trim()) body.description = form.description.trim()
+        if (form.categoryId) body.categoryId = Number(form.categoryId)
+        const saved = await createProduct(body)
+        commitProduct({ images: [], variants: [], ...saved })
+        recheckProducts()
+        setFlash('Product created. Now add images and variants.')
+        navigate(`/inventory/products/edit?id=${saved.productId}`)
+      } else {
+        const body = {}
+        if (form.title.trim() !== product.title) body.title = form.title.trim()
+        if (descriptionKnown && form.description.trim() !== (product.description ?? '')) {
+          if (form.description.trim()) body.description = form.description.trim()
+          else body.removeDescription = true
+        } else if (!descriptionKnown && form.description.trim()) body.description = form.description.trim()
+        if (form.categoryId !== (product.categoryId == null ? '' : String(product.categoryId))) {
+          if (form.categoryId) body.categoryId = Number(form.categoryId)
+          else body.removeCategory = true
+        }
+        if (form.status !== product.status) body.status = form.status
+        if (specsTouched && !(specsKnown && product.specifications && sameObject(product.specifications, specifications))) body.specifications = specifications
+        if (Object.keys(body).length) {
+          const saved = await updateProduct(product.productId, body)
+          commitProduct(mergeSaved(product, saved))
+          recheckProducts()
+          setFlash(`${saved.title} saved.`)
+        }
+        navigate('/inventory/products')
+      }
+    } catch (err) {
+      setError(err.message)
+      setSaving(false)
+    }
+  }
+
+  async function onDelete() {
+    setError('')
+    try {
+      await deleteProduct(product.productId)
+      forgetProduct(product.productId)
+      recheckProducts()
+      setFlash(`${product.title} deleted.`)
+      navigate('/inventory/products')
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  async function removeVariant(v) {
+    setVariantError('')
+    try {
+      await deleteVariant(v.variantId)
+      changeProduct(product.productId, (p) => ({ ...p, variants: p.variants.filter((x) => x.variantId !== v.variantId) }))
+      recheckProducts()
+    } catch (err) {
+      setVariantError(err.message)
+    }
+  }
+
+  if (loadError) {
+    return (
+      <div className="inv-tab">
+        <div className="ui-state ui-state--error" role="alert">
+          <p>{loadError}</p>
+          <button type="button" className="btn btn-outline btn-small" onClick={() => window.location.reload()}>
+            Try again
+          </button>
+        </div>
+      </div>
+    )
+  }
+  if ((editing && !product) || !catQ.data) {
+    return (
+      <div className="inv-tab" aria-busy="true">
+        <span className="sr-only">Loading…</span>
+        <FormSkeleton fields={6} />
+      </div>
+    )
+  }
+
+  const variants = product?.variants ?? []
+  const shownImage = product ? primaryImage(product.images)?.imageUrl ?? thumbOf(product) : null
+
+  return (
+    <div className="inv-tab">
+      <Notice kind="success">{flash?.kind !== 'error' ? flash?.text : ''}</Notice>
+      <Notice kind="error">{flash?.kind === 'error' ? flash.text : ''}</Notice>
+      {!editable && <Notice kind="info">Your role can look at this product but not change it.</Notice>}
+
+      <form onSubmit={onSubmit} noValidate>
+        <fieldset className="inv-fieldset" disabled={!editable || saving}>
+          <div className="ui-record-head inv-record">
+            <Thumb src={shownImage} name={form.title || 'New product'} size="xl" />
+            <div className="inv-record-side">
+              <h2 className="ui-record-name">{form.title.trim() || 'New product'}</h2>
+              <p className="ui-record-sub">
+                {editing ? (
+                  <>
+                    <StatusChip status={form.status} />
+                    <span>{variants.length} {variants.length === 1 ? 'variant' : 'variants'}</span>
+                    <span>{stockOf(variants)} in stock</span>
+                    {categoryName(product.categoryId) && <span>{categoryName(product.categoryId)}</span>}
+                  </>
+                ) : (
+                  'Fill in the details, then add images and variants once it is saved.'
+                )}
+              </p>
+            </div>
+          </div>
+
+          <h3 className="ui-fsec">Details</h3>
+          <div className="inv-grid">
+            <div className="inv-span">
+              <Field label="Product name">
+                {(id) => (
+                  <input id={id} type="text" value={form.title} onChange={set('title')} maxLength={MAX_TITLE} placeholder="For example, Dell Inspiron 15 Laptop" autoComplete="off" autoFocus={!editing} required />
+                )}
+              </Field>
+            </div>
+            <Field label="Category" optional>
+              {(id) => (
+                <SearchSelect id={id} value={form.categoryId} options={categoryOptions} onChange={set('categoryId')} chooseText="No category" placeholder="Search categories" emptyText="No category matches that." />
+              )}
+            </Field>
+            <div className="field">
+              <span className="field-label">Status</span>
+              <div className="inv-seg" role="radiogroup" aria-label="Status">
+                {STATUSES.map((s) => (
+                  <button key={s} type="button" role="radio" aria-checked={form.status === s} className={form.status === s ? 'is-on' : ''} onClick={() => set('status')(s)}>
+                    {STATUS_LABEL[s]}
+                  </button>
+                ))}
+              </div>
+              <p className="field-hint">Only Active products are sold. Draft is a work in progress.</p>
+            </div>
+            <div className="inv-span">
+              <Field label="Description" optional>
+                {(id) => <textarea id={id} rows={4} value={form.description} onChange={set('description')} placeholder="What is it, and who is it for?" />}
+              </Field>
+              {!descriptionKnown && <p className="field-hint">The saved description can’t be shown until the server sends it. Typing one here replaces it.</p>}
+            </div>
+          </div>
+
+          <h3 className="ui-fsec">Specifications</h3>
+          {!specsKnown && (
+            <Notice kind="info">
+              The saved specifications can’t be shown until the server sends them. Rows you add here will replace what is saved.
+            </Notice>
+          )}
+          <PairsEditor
+            rows={rows}
+            onChange={(next) => {
+              setRows(next)
+              setSpecsTouched(true)
+            }}
+            noun="specification"
+            keyLabel="Specification"
+            valueLabel="Detail"
+            keyPlaceholder="RAM"
+            valuePlaceholder="16 GB DDR4"
+            addLabel="Add specification"
+            emptyText="No specifications yet. Add details like RAM, Storage or Warranty, each with its own header."
+            suggestions={SPEC_HINTS}
+          />
+        </fieldset>
+
+        {editing ? (
+          <>
+            <h3 className="ui-fsec">Images</h3>
+            <ImageManager
+              productId={product.productId}
+              images={product.images ?? []}
+              canEdit={canUpdate}
+              onChange={(images) => changeProduct(product.productId, (p) => ({ ...p, images }))}
+            />
+
+            <h3 className="ui-fsec inv-fsec-row">
+              Variants
+              {canCreate && (
+                <button type="button" className="btn btn-outline btn-small" onClick={() => setDialog({ variantId: null })}>
+                  <Icon name="plus" />
+                  Add variant
+                </button>
+              )}
+            </h3>
+            <Notice kind="error">{variantError}</Notice>
+            {variants.length === 0 ? (
+              <p className="inv-pairs-empty">No variants yet. A variant is one buyable version, like “16 GB · Black”, with its own SKU and price.</p>
+            ) : (
+              <div className="ui-ltable inv-vtable" style={{ '--ui-cols': VARIANT_COLS }}>
+                <ListColumns columns={['Variant', 'Attributes', 'Price', 'Stock', '']} />
+                <ul className="ui-lrows">
+                  {variants.map((v) => (
+                    <li key={v.variantId} className="ui-lrow inv-lrow">
+                      <Thumb src={primaryImage(v.images)?.imageUrl ?? null} name={v.title || v.sku} size="sm" />
+                      <div className="ui-lrow-title">
+                        <h3>
+                          <button type="button" className="inv-linkish" onClick={() => setDialog({ variantId: v.variantId })}>
+                            {v.title || v.sku}
+                          </button>
+                        </h3>
+                        <span>{v.title ? v.sku : ''}</span>
+                      </div>
+                      <div className="ui-lrow-body">
+                        {v.attributes && Object.keys(v.attributes).length ? (
+                          <ul className="inv-chips">
+                            {Object.entries(v.attributes).map(([k, val]) => (
+                              <li key={k} title={`${k}: ${val}`}>
+                                <b>{k}</b> {String(val)}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <span className="ui-muted">{v.images?.length ?? 0} of 5 images</span>
+                        )}
+                      </div>
+                      <span className="inv-num">{priceText(v.price, session?.currency)}</span>
+                      <span className={`inv-stock${(v.stock?.available ?? 0) > 0 ? '' : ' is-out'}`}>{(v.stock?.available ?? 0) > 0 ? `${v.stock.available} left` : 'Out of stock'}</span>
+                      <div className="ui-lrow-actions">
+                        <button type="button" className="ui-link-btn" onClick={() => setDialog({ variantId: v.variantId })}>
+                          {canUpdate ? 'Edit' : 'View'}
+                        </button>
+                        {canDelete && <ConfirmButton label="Delete" question="Delete?" onConfirm={() => removeVariant(v)} />}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
+        ) : (
+          <p className="ui-muted inv-after-note">After you save, you can add up to 5 images and any number of variants (each with its own SKU, price, attributes and images).</p>
+        )}
+
+        <Notice kind="error">{error}</Notice>
+        <div className="ui-row-actions inv-actions">
+          {editing && canDelete && (
+            <span className="inv-actions-start">
+              <ConfirmButton label="Delete product" question="Delete this product?" onConfirm={onDelete} />
+            </span>
+          )}
+          <Link to="/inventory/products" className="btn btn-quiet">
+            Cancel
+          </Link>
+          {editable && (
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? <Busy>Saving</Busy> : editing ? 'Save changes' : 'Create product'}
+            </button>
+          )}
+        </div>
+      </form>
+
+      {dialog && (
+        <Dialog
+          wide
+          title={dialog.variantId == null ? 'Add a variant' : 'Edit variant'}
+          subtitle={product?.title}
+          onClose={() => setDialog(null)}
+        >
+          <VariantForm
+            key={dialog.variantId ?? 'new'}
+            dialog
+            productId={product.productId}
+            variantId={dialog.variantId}
+            notice={dialog.created ? 'Variant created. You can add up to 5 images below.' : ''}
+            onCreated={(v) => setDialog({ variantId: v.variantId, created: true })}
+            onSaved={() => setDialog(null)}
+            onDeleted={() => setDialog(null)}
+            onClose={() => setDialog(null)}
+          />
+        </Dialog>
+      )}
+    </div>
+  )
+}

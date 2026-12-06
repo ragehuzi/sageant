@@ -14,7 +14,13 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<Category> Categories { get; set; }
 
+    public virtual DbSet<Customer> Customers { get; set; }
+
     public virtual DbSet<InventoryLevel> InventoryLevels { get; set; }
+
+    public virtual DbSet<Order> Orders { get; set; }
+
+    public virtual DbSet<OrderItem> OrderItems { get; set; }
 
     public virtual DbSet<Organisation> Organisations { get; set; }
 
@@ -26,9 +32,15 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<ProductVariant> ProductVariants { get; set; }
 
+    public virtual DbSet<Purchase> Purchases { get; set; }
+
+    public virtual DbSet<PurchaseItem> PurchaseItems { get; set; }
+
     public virtual DbSet<Role> Roles { get; set; }
 
     public virtual DbSet<RolePermission> RolePermissions { get; set; }
+
+    public virtual DbSet<Supplier> Suppliers { get; set; }
 
     public virtual DbSet<User> Users { get; set; }
 
@@ -67,6 +79,44 @@ public partial class AppDbContext : DbContext
                 .HasConstraintName("categories_org_id_parent_category_id_fkey");
         });
 
+        modelBuilder.Entity<Customer>(entity =>
+        {
+            entity.HasKey(e => e.CustomerId).HasName("customers_pkey");
+
+            entity.ToTable("customers");
+
+            entity.HasIndex(e => new { e.OrgId, e.CustomerId }, "customers_org_id_customer_id_key").IsUnique();
+
+            entity.HasIndex(e => new { e.OrgId, e.PhoneE164 }, "ux_customers_org_phone").IsUnique();
+
+            entity.Property(e => e.CustomerId).HasColumnName("customer_id");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("created_at");
+            entity.Property(e => e.DefaultAddress)
+                .HasColumnType("jsonb")
+                .HasColumnName("default_address");
+            entity.Property(e => e.Email)
+                .HasMaxLength(150)
+                .HasColumnName("email");
+            entity.Property(e => e.FullName)
+                .HasMaxLength(150)
+                .HasColumnName("full_name");
+            entity.Property(e => e.Notes).HasColumnName("notes");
+            entity.Property(e => e.OrgId).HasColumnName("org_id");
+            entity.Property(e => e.PhoneE164)
+                .HasMaxLength(20)
+                .HasColumnName("phone_e164");
+            entity.Property(e => e.UpdatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("updated_at");
+
+            entity.HasOne(d => d.Org).WithMany(p => p.Customers)
+                .HasForeignKey(d => d.OrgId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("customers_org_id_fkey");
+        });
+
         modelBuilder.Entity<InventoryLevel>(entity =>
         {
             entity.HasKey(e => new { e.OrgId, e.VariantId }).HasName("inventory_levels_pkey");
@@ -78,6 +128,9 @@ public partial class AppDbContext : DbContext
             entity.Property(e => e.Available)
                 .HasComputedColumnSql("(on_hand - reserved)", true)
                 .HasColumnName("available");
+            entity.Property(e => e.CostPrice)
+                .HasPrecision(12, 2)
+                .HasColumnName("cost_price");
             entity.Property(e => e.OnHand).HasColumnName("on_hand");
             entity.Property(e => e.Reserved).HasColumnName("reserved");
             entity.Property(e => e.UpdatedAt)
@@ -89,6 +142,131 @@ public partial class AppDbContext : DbContext
                 .HasForeignKey<InventoryLevel>(d => new { d.OrgId, d.VariantId })
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("inventory_levels_org_id_variant_id_fkey");
+        });
+
+        modelBuilder.Entity<Order>(entity =>
+        {
+            entity.HasKey(e => e.OrderId).HasName("orders_pkey");
+
+            entity.ToTable("orders");
+
+            entity.HasIndex(e => new { e.OrgId, e.CustomerId }, "ix_orders_customer");
+
+            entity.HasIndex(e => new { e.OrgId, e.PlacedAt }, "ix_orders_placed").IsDescending(false, true);
+
+            entity.HasIndex(e => new { e.OrgId, e.OrderStatus }, "ix_orders_status");
+
+            entity.HasIndex(e => new { e.OrgId, e.OrderId }, "orders_org_id_order_id_key").IsUnique();
+
+            entity.HasIndex(e => new { e.OrgId, e.ShopifyOrderId }, "ux_orders_org_shopify").IsUnique();
+
+            entity.Property(e => e.OrderId).HasColumnName("order_id");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("created_at");
+            entity.Property(e => e.Currency)
+                .HasMaxLength(3)
+                .HasDefaultValueSql("'PKR'::bpchar")
+                .IsFixedLength()
+                .HasColumnName("currency");
+            entity.Property(e => e.CustomerId).HasColumnName("customer_id");
+            entity.Property(e => e.DiscountTotal)
+                .HasPrecision(12, 2)
+                .HasColumnName("discount_total");
+            entity.Property(e => e.Note).HasColumnName("note");
+            entity.Property(e => e.OrderStatus)
+                .HasMaxLength(20)
+                .HasDefaultValueSql("'PENDING'::character varying")
+                .HasColumnName("order_status");
+            entity.Property(e => e.OrgId).HasColumnName("org_id");
+            entity.Property(e => e.PaymentMethod)
+                .HasMaxLength(20)
+                .HasColumnName("payment_method");
+            entity.Property(e => e.PaymentStatus)
+                .HasMaxLength(20)
+                .HasDefaultValueSql("'UNPAID'::character varying")
+                .HasColumnName("payment_status");
+            entity.Property(e => e.PlacedAt).HasColumnName("placed_at");
+            entity.Property(e => e.ShippingAddress)
+                .HasColumnType("jsonb")
+                .HasColumnName("shipping_address");
+            entity.Property(e => e.ShippingTotal)
+                .HasPrecision(12, 2)
+                .HasColumnName("shipping_total");
+            entity.Property(e => e.ShopifyOrderId).HasColumnName("shopify_order_id");
+            entity.Property(e => e.Subtotal)
+                .HasPrecision(12, 2)
+                .HasColumnName("subtotal");
+            entity.Property(e => e.TaxTotal)
+                .HasPrecision(12, 2)
+                .HasColumnName("tax_total");
+            entity.Property(e => e.Total)
+                .HasPrecision(12, 2)
+                .HasColumnName("total");
+            entity.Property(e => e.UpdatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("updated_at");
+
+            entity.HasOne(d => d.Org).WithMany(p => p.Orders)
+                .HasForeignKey(d => d.OrgId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("orders_org_id_fkey");
+
+            entity.HasOne(d => d.Customer).WithMany(p => p.Orders)
+                .HasPrincipalKey(p => new { p.OrgId, p.CustomerId })
+                .HasForeignKey(d => new { d.OrgId, d.CustomerId })
+                .HasConstraintName("orders_org_id_customer_id_fkey");
+        });
+
+        modelBuilder.Entity<OrderItem>(entity =>
+        {
+            entity.HasKey(e => e.OrderItemId).HasName("order_items_pkey");
+
+            entity.ToTable("order_items");
+
+            entity.HasIndex(e => new { e.OrgId, e.OrderId }, "ix_order_items_order");
+
+            entity.HasIndex(e => new { e.OrgId, e.VariantId }, "ix_order_items_variant");
+
+            entity.HasIndex(e => new { e.OrgId, e.OrderItemId }, "order_items_org_id_order_item_id_key").IsUnique();
+
+            entity.HasIndex(e => new { e.OrgId, e.ShopifyLineItemId }, "ux_order_items_org_shopify").IsUnique();
+
+            entity.Property(e => e.OrderItemId).HasColumnName("order_item_id");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("created_at");
+            entity.Property(e => e.DiscountTotal)
+                .HasPrecision(12, 2)
+                .HasColumnName("discount_total");
+            entity.Property(e => e.LineTotal)
+                .HasPrecision(12, 2)
+                .HasComputedColumnSql("(((quantity)::numeric * unit_price) - discount_total)", true)
+                .HasColumnName("line_total");
+            entity.Property(e => e.OrderId).HasColumnName("order_id");
+            entity.Property(e => e.OrgId).HasColumnName("org_id");
+            entity.Property(e => e.Quantity).HasColumnName("quantity");
+            entity.Property(e => e.ShopifyLineItemId).HasColumnName("shopify_line_item_id");
+            entity.Property(e => e.Sku)
+                .HasMaxLength(100)
+                .HasColumnName("sku");
+            entity.Property(e => e.Title)
+                .HasMaxLength(255)
+                .HasColumnName("title");
+            entity.Property(e => e.UnitPrice)
+                .HasPrecision(12, 2)
+                .HasColumnName("unit_price");
+            entity.Property(e => e.VariantId).HasColumnName("variant_id");
+
+            entity.HasOne(d => d.Order).WithMany(p => p.OrderItems)
+                .HasPrincipalKey(p => new { p.OrgId, p.OrderId })
+                .HasForeignKey(d => new { d.OrgId, d.OrderId })
+                .HasConstraintName("order_items_org_id_order_id_fkey");
+
+            entity.HasOne(d => d.ProductVariant).WithMany(p => p.OrderItems)
+                .HasPrincipalKey(p => new { p.OrgId, p.VariantId })
+                .HasForeignKey(d => new { d.OrgId, d.VariantId })
+                .HasConstraintName("order_items_org_id_variant_id_fkey");
         });
 
         modelBuilder.Entity<Organisation>(entity =>
@@ -261,6 +439,93 @@ public partial class AppDbContext : DbContext
                 .HasConstraintName("product_variants_org_id_product_id_fkey");
         });
 
+        modelBuilder.Entity<Purchase>(entity =>
+        {
+            entity.HasKey(e => e.PurchaseId).HasName("purchases_pkey");
+
+            entity.ToTable("purchases");
+
+            entity.HasIndex(e => new { e.OrgId, e.Status }, "ix_purchases_status");
+
+            entity.HasIndex(e => new { e.OrgId, e.SupplierId }, "ix_purchases_supplier");
+
+            entity.HasIndex(e => new { e.OrgId, e.PurchaseId }, "purchases_org_id_purchase_id_key").IsUnique();
+
+            entity.Property(e => e.PurchaseId).HasColumnName("purchase_id");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("created_at");
+            entity.Property(e => e.CreatedBy).HasColumnName("created_by");
+            entity.Property(e => e.Currency)
+                .HasMaxLength(3)
+                .HasDefaultValueSql("'PKR'::bpchar")
+                .IsFixedLength()
+                .HasColumnName("currency");
+            entity.Property(e => e.ExpectedDate).HasColumnName("expected_date");
+            entity.Property(e => e.Note).HasColumnName("note");
+            entity.Property(e => e.OrgId).HasColumnName("org_id");
+            entity.Property(e => e.ReceivedAt).HasColumnName("received_at");
+            entity.Property(e => e.Status)
+                .HasMaxLength(20)
+                .HasDefaultValueSql("'DRAFT'::character varying")
+                .HasColumnName("status");
+            entity.Property(e => e.SupplierId).HasColumnName("supplier_id");
+            entity.Property(e => e.TotalCost)
+                .HasPrecision(12, 2)
+                .HasColumnName("total_cost");
+            entity.Property(e => e.UpdatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("updated_at");
+
+            entity.HasOne(d => d.User).WithMany(p => p.Purchases)
+                .HasPrincipalKey(p => new { p.OrgId, p.UserId })
+                .HasForeignKey(d => new { d.OrgId, d.CreatedBy })
+                .HasConstraintName("purchases_org_id_created_by_fkey");
+
+            entity.HasOne(d => d.Supplier).WithMany(p => p.Purchases)
+                .HasPrincipalKey(p => new { p.OrgId, p.SupplierId })
+                .HasForeignKey(d => new { d.OrgId, d.SupplierId })
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("purchases_org_id_supplier_id_fkey");
+        });
+
+        modelBuilder.Entity<PurchaseItem>(entity =>
+        {
+            entity.HasKey(e => e.PurchaseItemId).HasName("purchase_items_pkey");
+
+            entity.ToTable("purchase_items");
+
+            entity.HasIndex(e => new { e.OrgId, e.PurchaseId, e.VariantId }, "purchase_items_org_id_purchase_id_variant_id_key").IsUnique();
+
+            entity.Property(e => e.PurchaseItemId).HasColumnName("purchase_item_id");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("created_at");
+            entity.Property(e => e.LineCost)
+                .HasPrecision(12, 2)
+                .HasComputedColumnSql("((quantity_ordered)::numeric * unit_cost)", true)
+                .HasColumnName("line_cost");
+            entity.Property(e => e.OrgId).HasColumnName("org_id");
+            entity.Property(e => e.PurchaseId).HasColumnName("purchase_id");
+            entity.Property(e => e.QuantityOrdered).HasColumnName("quantity_ordered");
+            entity.Property(e => e.QuantityReceived).HasColumnName("quantity_received");
+            entity.Property(e => e.UnitCost)
+                .HasPrecision(12, 2)
+                .HasColumnName("unit_cost");
+            entity.Property(e => e.VariantId).HasColumnName("variant_id");
+
+            entity.HasOne(d => d.Purchase).WithMany(p => p.PurchaseItems)
+                .HasPrincipalKey(p => new { p.OrgId, p.PurchaseId })
+                .HasForeignKey(d => new { d.OrgId, d.PurchaseId })
+                .HasConstraintName("purchase_items_org_id_purchase_id_fkey");
+
+            entity.HasOne(d => d.ProductVariant).WithMany(p => p.PurchaseItems)
+                .HasPrincipalKey(p => new { p.OrgId, p.VariantId })
+                .HasForeignKey(d => new { d.OrgId, d.VariantId })
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("purchase_items_org_id_variant_id_fkey");
+        });
+
         modelBuilder.Entity<Role>(entity =>
         {
             entity.HasKey(e => e.RoleId).HasName("roles_pkey");
@@ -306,6 +571,45 @@ public partial class AppDbContext : DbContext
                 .HasPrincipalKey(p => new { p.OrgId, p.RoleId })
                 .HasForeignKey(d => new { d.OrgId, d.RoleId })
                 .HasConstraintName("role_permissions_org_id_role_id_fkey");
+        });
+
+        modelBuilder.Entity<Supplier>(entity =>
+        {
+            entity.HasKey(e => e.SupplierId).HasName("suppliers_pkey");
+
+            entity.ToTable("suppliers");
+
+            entity.HasIndex(e => new { e.OrgId, e.Name }, "suppliers_org_id_name_key").IsUnique();
+
+            entity.HasIndex(e => new { e.OrgId, e.SupplierId }, "suppliers_org_id_supplier_id_key").IsUnique();
+
+            entity.Property(e => e.SupplierId).HasColumnName("supplier_id");
+            entity.Property(e => e.Address).HasColumnName("address");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("created_at");
+            entity.Property(e => e.Email)
+                .HasMaxLength(150)
+                .HasColumnName("email");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
+            entity.Property(e => e.Name)
+                .HasMaxLength(150)
+                .HasColumnName("name");
+            entity.Property(e => e.Notes).HasColumnName("notes");
+            entity.Property(e => e.OrgId).HasColumnName("org_id");
+            entity.Property(e => e.Phone)
+                .HasMaxLength(20)
+                .HasColumnName("phone");
+            entity.Property(e => e.UpdatedAt)
+                .HasDefaultValueSql("now()")
+                .HasColumnName("updated_at");
+
+            entity.HasOne(d => d.Org).WithMany(p => p.Suppliers)
+                .HasForeignKey(d => d.OrgId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("suppliers_org_id_fkey");
         });
 
         modelBuilder.Entity<User>(entity =>

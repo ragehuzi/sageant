@@ -1,22 +1,31 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using System.Text.Json;
+using Azure.Storage.Blobs;
+using Azure.Storage.Sas;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SageantWebApi.Data;
+using SageantWebApi.Data.Entities;
 
 namespace SageantWebApi.Controllers
 {
-    // works with an org or team member token
+    // reading works with an org or team member token; changes need the org token
     [Authorize]
     [Route("api/sageant/products")]
     [ApiController]
     public class ProductsController : ControllerBase
     {
         private readonly AppDbContext _db;
+        private readonly IConfiguration _config;
+        private readonly ILogger<ProductsController> _logger;
 
-        public ProductsController(AppDbContext db)
+        public ProductsController(AppDbContext db, IConfiguration config, ILogger<ProductsController> logger)
         {
             _db = db;
+            _config = config;
+            _logger = logger;
         }
 
         // org id from the token; our tokens always have it
@@ -154,6 +163,17 @@ namespace SageantWebApi.Controllers
 
             var variantsByProduct = variants.ToLookup(v => v.ProductId);
 
+            // images of the products on this page (product images and variant images)
+            var imageRows = await _db.ProductImages
+                .AsNoTracking()
+                .Where(i => i.OrgId == orgId && productIds.Contains(i.ProductId))
+                .OrderBy(i => i.SortOrder).ThenBy(i => i.ImageId)
+                .Select(i => new { i.ImageId, i.ProductId, i.VariantId, i.StorageKey, i.IsPrimary, i.SortOrder })
+                .ToListAsync();
+
+            var productImages = imageRows.Where(i => i.VariantId == null).ToLookup(i => i.ProductId);
+            var variantImages = imageRows.Where(i => i.VariantId != null).ToLookup(i => i.VariantId!.Value);
+
             var items = products.Select(p => new
             {
                 p.ProductId,
@@ -161,17 +181,228 @@ namespace SageantWebApi.Controllers
                 p.Status,
                 p.CategoryId,
                 p.CreatedAt,
+                images = productImages[p.ProductId].Select(i => new
+                {
+                    i.ImageId,
+                    imageUrl = ImageUrl(i.StorageKey),
+                    i.IsPrimary,
+                    i.SortOrder
+                }),
                 variants = variantsByProduct[p.ProductId].Select(v => new
                 {
                     v.VariantId,
                     v.Sku,
                     v.Title,
                     v.Price,
-                    stock = new { v.OnHand, v.Reserved, v.Available }
+                    stock = new { v.OnHand, v.Reserved, v.Available },
+                    images = variantImages[v.VariantId].Select(i => new
+                    {
+                        i.ImageId,
+                        imageUrl = ImageUrl(i.StorageKey),
+                        i.IsPrimary,
+                        i.SortOrder
+                    })
                 })
-            });
+            }).ToList();
 
             return Ok(new { page, pageSize, totalCount, items });
         }
+
+        // POST api/sageant/products
+        // body: { "title": "Running Shoe", "description": "..", "categoryId": 2, "status": "DRAFT", "specifications": { "brand": "X" } }
+        [Authorize(Policy = "OrgOnly")]
+        [HttpPost]
+        public async Task<IActionResult> Create([FromBody] CreateProductRequest req)
+        {
+            var title = req.Title.Trim();
+            if (title.Length == 0)
+                return BadRequest(new { message = "Title cannot be empty." });
+
+            var status = string.IsNullOrWhiteSpace(req.Status) ? "ACTIVE" : req.Status.Trim().ToUpper();
+            if (status is not ("ACTIVE" or "DRAFT" or "ARCHIVED"))
+                return BadRequest(new { message = "status must be ACTIVE, DRAFT or ARCHIVED." });
+
+            if (req.Specifications is not null && req.Specifications.Value.ValueKind != JsonValueKind.Object)
+                return BadRequest(new { message = "specifications must be a JSON object." });
+
+            // the category must belong to this organisation
+            if (req.CategoryId is not null
+                && !await _db.Categories.AnyAsync(c => c.OrgId == OrgId && c.CategoryId == req.CategoryId))
+                return BadRequest(new { message = "Category not found in this organisation." });
+
+            var product = new Product
+            {
+                OrgId = OrgId,
+                CategoryId = req.CategoryId,
+                Title = title,
+                Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim(),
+                Status = status,
+                Specifications = req.Specifications?.GetRawText() ?? "{}"
+            };
+            _db.Products.Add(product);
+            await _db.SaveChangesAsync();
+
+            return StatusCode(StatusCodes.Status201Created, ToResponse(product));
+        }
+
+        // PATCH api/sageant/products/{id}
+        // body: send only what changes: title, description, categoryId, status, specifications, removeDescription, removeCategory
+        [Authorize(Policy = "OrgOnly")]
+        [HttpPatch("{id:long}")]
+        public async Task<IActionResult> Update(long id, [FromBody] UpdateProductRequest req)
+        {
+            var product = await _db.Products.FirstOrDefaultAsync(p => p.OrgId == OrgId && p.ProductId == id);
+            if (product is null)
+                return NotFound(new { message = "Product not found." });
+
+            var removeDescription = req.RemoveDescription == true;
+            var removeCategory = req.RemoveCategory == true;
+            if (req.Title is null && req.Description is null && req.CategoryId is null && req.Status is null
+                && req.Specifications is null && !removeDescription && !removeCategory)
+                return BadRequest(new { message = "Nothing to update." });
+            if (req.Description is not null && removeDescription)
+                return BadRequest(new { message = "Send description or removeDescription, not both." });
+            if (req.CategoryId is not null && removeCategory)
+                return BadRequest(new { message = "Send categoryId or removeCategory, not both." });
+
+            if (req.Title is not null)
+            {
+                var title = req.Title.Trim();
+                if (title.Length == 0)
+                    return BadRequest(new { message = "Title cannot be empty." });
+                product.Title = title;
+            }
+
+            if (req.Status is not null)
+            {
+                var status = req.Status.Trim().ToUpper();
+                if (status is not ("ACTIVE" or "DRAFT" or "ARCHIVED"))
+                    return BadRequest(new { message = "status must be ACTIVE, DRAFT or ARCHIVED." });
+                product.Status = status;
+            }
+
+            if (req.Specifications is not null)
+            {
+                if (req.Specifications.Value.ValueKind != JsonValueKind.Object)
+                    return BadRequest(new { message = "specifications must be a JSON object." });
+                product.Specifications = req.Specifications.Value.GetRawText();
+            }
+
+            if (removeDescription)
+                product.Description = null;
+            else if (req.Description is not null)
+                product.Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim();
+
+            if (removeCategory)
+                product.CategoryId = null;
+            else if (req.CategoryId is not null)
+            {
+                if (!await _db.Categories.AnyAsync(c => c.OrgId == OrgId && c.CategoryId == req.CategoryId))
+                    return BadRequest(new { message = "Category not found in this organisation." });
+                product.CategoryId = req.CategoryId;
+            }
+
+            product.UpdatedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+
+            return Ok(ToResponse(product));
+        }
+
+        // DELETE api/sageant/products/{id}
+        // deletes the product and its images; blocked while it still has variants
+        [Authorize(Policy = "OrgOnly")]
+        [HttpDelete("{id:long}")]
+        public async Task<IActionResult> Delete(long id)
+        {
+            var product = await _db.Products.FirstOrDefaultAsync(p => p.OrgId == OrgId && p.ProductId == id);
+            if (product is null)
+                return NotFound(new { message = "Product not found." });
+
+            var variantCount = await _db.ProductVariants.CountAsync(v => v.OrgId == OrgId && v.ProductId == id);
+            if (variantCount > 0)
+                return Conflict(new { message = $"This product still has {variantCount} variant(s). Delete them first." });
+
+            var images = await _db.ProductImages.Where(i => i.OrgId == OrgId && i.ProductId == id).ToListAsync();
+            var keys = images.Select(i => i.StorageKey).ToList();
+
+            // one save, so the product and its image rows go together
+            _db.ProductImages.RemoveRange(images);
+            _db.Products.Remove(product);
+            await _db.SaveChangesAsync();
+
+            // delete the files only after the save worked
+            var container = Container();
+            foreach (var key in keys)
+                await DeleteBlob(container, key);
+
+            return NoContent();
+        }
+
+        private static object ToResponse(Product p) => new
+        {
+            p.ProductId,
+            p.Title,
+            p.Description,
+            p.Status,
+            p.CategoryId,
+            specifications = JsonSerializer.Deserialize<JsonElement>(p.Specifications),
+            p.CreatedAt,
+            p.UpdatedAt
+        };
+
+        private BlobContainerClient Container() =>
+            new(_config["ImageStorage:ConnectionString"], _config["ImageStorage:Container"]);
+
+        // makes a read-only image link that stops working after 24 hours
+        private string? ImageUrl(string? key)
+        {
+            if (string.IsNullOrEmpty(key))
+                return null;
+
+            try
+            {
+                var blob = Container().GetBlobClient(key);
+                if (!blob.CanGenerateSasUri)
+                    return null;
+                return blob.GenerateSasUri(BlobSasPermissions.Read, DateTimeOffset.UtcNow.AddHours(24)).ToString();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Image link failed for key {Key}", key);
+                return null;
+            }
+        }
+
+        // removes a file; a failure is only logged
+        private async Task DeleteBlob(BlobContainerClient container, string? key)
+        {
+            if (string.IsNullOrEmpty(key))
+                return;
+
+            try
+            {
+                await container.GetBlobClient(key).DeleteIfExistsAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Image delete failed: {Key}", key);
+            }
+        }
     }
+
+    public record CreateProductRequest(
+        [Required, MaxLength(255)] string Title,
+        string? Description,
+        long? CategoryId,
+        [MaxLength(20)] string? Status,
+        JsonElement? Specifications);
+
+    public record UpdateProductRequest(
+        [MaxLength(255)] string? Title,
+        string? Description,
+        long? CategoryId,
+        [MaxLength(20)] string? Status,
+        JsonElement? Specifications,
+        bool? RemoveDescription,
+        bool? RemoveCategory);
 }

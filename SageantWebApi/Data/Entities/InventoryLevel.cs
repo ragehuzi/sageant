@@ -17,5 +17,7 @@ public partial class InventoryLevel
 
     public DateTime UpdatedAt { get; set; }
 
+    public decimal CostPrice { get; set; }
+
     public virtual ProductVariant ProductVariant { get; set; } = null!;
 }

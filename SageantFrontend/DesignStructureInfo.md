@@ -187,3 +187,9 @@ Then add one line to the route table in `src/app/App.jsx`: `'/orders': OrdersPag
 - [ ] Phone (360–440px), tablet (768px), desktop (1280px), large (1900px+) checked; no sideways scroll.
 - [ ] Touch targets ≥ 44px; inputs 16px on phones.
 - [ ] Files in the right feature folder; no feature-to-feature imports; `npm run build` passes.
+
+
+## Inventory (products, variants, categories)
+- Routes: `/inventory/products|variants|categories`, each with `/new` and `/edit?id=` (variants: `?product=&id=`; categories open as a sub-window over the list). One menu key `inventory` (create/read/update/delete).
+- API used: `GET /categories`, `POST/PATCH/DELETE /categories`; `GET /products?status=&page=&pageSize=50` (pages joined into one cached list per status: `products:ACTIVE|DRAFT|ARCHIVED`), `POST/PATCH/DELETE /products`, `POST /products/{id}/variants`, `PATCH/DELETE /variants/{id}`, `POST /products/{id}/images` (multipart: file, variantId?, isPrimary?), `PATCH/DELETE /images/{id}`. All writes are owner-only in the API today.
+- API gaps the UI works around (see `features/inventory/api.js`): the list has no `description`, `specifications` or variant `attributes`, and there is no `GET /products/{id}`; the form then says the saved value can't be shown and only sends it if the person edits it. Max 5 images is enforced in the UI only.

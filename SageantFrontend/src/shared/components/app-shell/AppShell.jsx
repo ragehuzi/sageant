@@ -240,6 +240,9 @@ function ProgressBar({ active }) {
 }
 
 // `pending`: a page change is in progress (from useRouteState in app/App.jsx).
+// A menu item is open for its own page and every page under the same first folder (/inventory/*).
+const inSection = (path, to) => path === to || path.split('/')[1] === to.split('/')[1]
+
 export function ShellFrame({ pending = false, children }) {
   const path = useRoute()
   const session = useSession()
@@ -333,8 +336,8 @@ export function ShellFrame({ pending = false, children }) {
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`shell-link${path === item.to ? ' is-active' : ''}`}
-                  aria-current={path === item.to ? 'page' : undefined}
+                  className={`shell-link${inSection(path, item.to) ? ' is-active' : ''}`}
+                  aria-current={inSection(path, item.to) ? 'page' : undefined}
                 >
                   <Icon name={item.icon} />
                   <span>{item.label}</span>

@@ -183,7 +183,7 @@ export default function UserEditor({ userId }) {
   if (loadError) {
     return (
       <div className="team-tab">
-        <div className="team-card team-state team-state--error" role="alert">
+        <div className="team-card ui-state ui-state--error" role="alert">
           <p>{loadError}</p>
           <button type="button" className="btn btn-outline btn-small" onClick={() => window.location.reload()}>
             Try again
@@ -205,7 +205,7 @@ export default function UserEditor({ userId }) {
   if (!roles.length) {
     return (
       <div className="team-tab">
-        <section className="team-card team-state">
+        <section className="team-card ui-state">
           <strong>Create a role first</strong>
           <p>Every user needs a role, which decides what they can see. Start with one like Manager or Cashier.</p>
           <Link to="/team/roles" className="btn btn-primary btn-small">
@@ -236,14 +236,14 @@ export default function UserEditor({ userId }) {
               />
             )}
 
-            <div className="team-record-head">
+            <div className="ui-record-head">
               <div className="team-photo">
                 <OrgAvatar name={previewName} logoUrl={shownPhoto} size="lg" className="team-photo-avatar" />
                 <div className="team-photo-side">
-                  <h2 id="user-form-title" className="team-record-name">
+                  <h2 id="user-form-title" className="ui-record-name">
                     {editing ? form.fullName.trim() || user.fullName : form.fullName.trim() || 'New user'}
                   </h2>
-                  <p className="team-record-sub">
+                  <p className="ui-record-sub">
                     {editing
                       ? 'Change only what you need, then save.'
                       : 'They sign in as a team member with this email and password.'}
@@ -267,21 +267,21 @@ export default function UserEditor({ userId }) {
                       {shownPhoto ? 'Change photo' : 'Add photo'}
                     </button>
                     {photo && (
-                      <button type="button" className="team-link-btn" onClick={() => setPhoto(null)}>
+                      <button type="button" className="ui-link-btn" onClick={() => setPhoto(null)}>
                         Undo
                       </button>
                     )}
                     {!photo && hasSavedPhoto && (
                       <button
                         type="button"
-                        className="team-link-btn team-link-btn--danger"
+                        className="ui-link-btn ui-link-btn--danger"
                         onClick={() => setRemovePhoto(true)}
                       >
                         Remove photo
                       </button>
                     )}
                     {!photo && removePhoto && (
-                      <button type="button" className="team-link-btn" onClick={() => setRemovePhoto(false)}>
+                      <button type="button" className="ui-link-btn" onClick={() => setRemovePhoto(false)}>
                         Keep photo
                       </button>
                     )}
@@ -296,7 +296,7 @@ export default function UserEditor({ userId }) {
               <Notice kind="error">{photoError}</Notice>
             </div>
 
-            <h3 className="team-fsec">Details</h3>
+            <h3 className="ui-fsec">Details</h3>
             <div className="team-grid">
               <Field label="Full name">
                 {(id) => (
@@ -328,7 +328,7 @@ export default function UserEditor({ userId }) {
               </Field>
             </div>
 
-            <h3 className="team-fsec">Sign-in &amp; contact</h3>
+            <h3 className="ui-fsec">Sign-in &amp; contact</h3>
             <div className="team-grid">
               <Field label="Email" hint="Used to sign in. Must not be used by any other Sageant user.">
                 {(id) => (
@@ -372,7 +372,7 @@ export default function UserEditor({ userId }) {
               </Field>
             </div>
             <Notice kind="error">{error}</Notice>
-            <div className="team-row-actions">
+            <div className="ui-row-actions">
               <Link to="/team/users" className="btn btn-quiet">
                 Cancel
               </Link>

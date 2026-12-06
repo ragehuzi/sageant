@@ -23,7 +23,7 @@ const ALL = ACTIONS
 export const MENU = [
   { key: 'dashboard', to: '/dashboard', label: 'Dashboard', icon: 'dashboard', everyone: true },
   { key: 'orders', label: 'Orders', icon: 'orders', actions: ALL, soon: true },
-  { key: 'inventory', label: 'Inventory', icon: 'inventory', actions: ALL, soon: true },
+  { key: 'inventory', to: '/inventory/products', label: 'Inventory', icon: 'inventory', actions: ALL },
   { key: 'customers', label: 'Customers', icon: 'customers', actions: ALL, soon: true },
   { key: 'messages', label: 'Messages', icon: 'messages', actions: ALL, soon: true },
   { key: 'agent_runs', label: 'Agent runs', icon: 'agents', actions: ['read'], soon: true },

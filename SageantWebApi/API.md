@@ -1,6 +1,6 @@
 # Sageant API
 
-Last updated: 5 Dec 2026. 31 endpoints. This file lists what the code does today (read from `Controllers/`).
+Last updated: 6 Dec 2026. 51 endpoints. This file lists what the code does today (read from `Controllers/`).
 
 - **Local:** `https://localhost:7232` or `http://localhost:5131` (Swagger UI: `/sageant`, Development only)
 - **Azure:** `https://sageant-api-gfeyeddhhsbcdvcr.eastasia-01.azurewebsites.net`
@@ -81,6 +81,52 @@ Code: [Controllers/ProductsController.cs](Controllers/ProductsController.cs)
 | # | Method | Route | Auth | What it does |
 |---|---|---|---|---|
 | 31 | GET | [/products](#prod-list) | org/user | List products with filters, paging, sorting, variants and stock |
+| 32 | POST | [/products](#prod-create) | org | Create a product |
+| 33 | PATCH | [/products/{id}](#prod-patch) | org | Update a product (only fields sent) |
+| 34 | DELETE | [/products/{id}](#prod-delete) | org | Delete a product and its images |
+
+### Variants
+Code: [Controllers/VariantsController.cs](Controllers/VariantsController.cs)
+
+| # | Method | Route | Auth | What it does |
+|---|---|---|---|---|
+| 35 | POST | [/products/{productId}/variants](#var-create) | org | Create a variant of a product |
+| 36 | PATCH | [/variants/{id}](#var-patch) | org | Update a variant (only fields sent) |
+| 37 | DELETE | [/variants/{id}](#var-delete) | org | Delete a variant |
+
+### Product images
+Code: [Controllers/ProductImagesController.cs](Controllers/ProductImagesController.cs)
+
+| # | Method | Route | Auth | What it does |
+|---|---|---|---|---|
+| 38 | POST | [/products/{productId}/images](#img-upload) | org | Upload an image of a product or one of its variants |
+| 39 | PATCH | [/images/{id}](#img-patch) | org | Change primary flag or sort order |
+| 40 | DELETE | [/images/{id}](#img-delete) | org | Delete an image (file too) |
+| 41 | GET | [/products/{productId}/images](#img-list) | org/user | List all images of a product and its variants |
+
+### Orders
+Code: [Controllers/OrdersController.cs](Controllers/OrdersController.cs)
+
+Permissions are not set up yet, so every order and order-item endpoint works with an **org or user** token (both read and write).
+
+| # | Method | Route | Auth | What it does |
+|---|---|---|---|---|
+| 42 | GET | [/orders](#ord-list) | org/user | List orders with filters and paging |
+| 43 | GET | [/orders/{id}](#ord-get) | org/user | Get one order with customer and items |
+| 44 | POST | [/orders](#ord-create) | org/user | Create an order with its items |
+| 45 | PATCH | [/orders/{id}](#ord-patch) | org/user | Update an order (only fields sent) |
+| 46 | DELETE | [/orders/{id}](#ord-delete) | org/user | Delete a PENDING or CANCELLED order and its items |
+
+### Order items
+Code: [Controllers/OrderItemsController.cs](Controllers/OrderItemsController.cs)
+
+| # | Method | Route | Auth | What it does |
+|---|---|---|---|---|
+| 47 | GET | [/orders/{orderId}/items](#oi-list) | org/user | List the items of an order |
+| 48 | GET | [/order-items/{id}](#oi-get) | org/user | Get one order item |
+| 49 | POST | [/orders/{orderId}/items](#oi-create) | org/user | Add an item to an order |
+| 50 | PATCH | [/order-items/{id}](#oi-patch) | org/user | Update an item (only fields sent) |
+| 51 | DELETE | [/order-items/{id}](#oi-delete) | org/user | Remove an item from an order |
 
 ---
 
@@ -100,7 +146,7 @@ Code: [Controllers/ProductsController.cs](Controllers/ProductsController.cs)
 |---|---|
 | none | #1, #2, #3, #6 |
 | org | everything, except `/users/me` (#7) |
-| user | `/users/me` (#7), `/permissions` (#22, #23), `/categories` GET (#27), `/products` GET (#31), and `/roles/{id}` + `/roles/{id}/permissions` (#16, #20) only for the user's own current role |
+| user | `/users/me` (#7), `/permissions` (#22, #23), `/categories` GET (#27), `/products` GET (#31), `/products/{productId}/images` GET (#41), all order and order-item endpoints (#42 to #51), and `/roles/{id}` + `/roles/{id}/permissions` (#16, #20) only for the user's own current role |
 
 Permission codes are stored but **not checked yet**. A team member's token can only read, as listed above.
 
@@ -721,19 +767,395 @@ A name must be unique among categories with the same parent, ignoring upper and 
       "status": "ACTIVE",
       "categoryId": 2,
       "createdAt": "2026-12-02T10:00:00Z",
+      "images": [
+        { "imageId": 3, "imageUrl": "https://...", "isPrimary": true, "sortOrder": 0 }
+      ],
       "variants": [
         {
           "variantId": 12,
           "sku": "SHOE-42-BLK",
           "title": "Size 42 Black",
           "price": 4500.00,
-          "stock": { "onHand": 10, "reserved": 2, "available": 8 }
+          "stock": { "onHand": 10, "reserved": 2, "available": 8 },
+          "images": [
+            { "imageId": 4, "imageUrl": "https://...", "isPrimary": true, "sortOrder": 0 }
+          ]
         }
       ]
     }
   ]
 }
 ```
-`totalCount` is the number of matching products before paging. A variant with no inventory row shows `onHand`, `reserved` and `available` as 0.
+`images` (on the product) are the product's own images; `images` (on a variant) are that variant's images. Both are sorted by `sortOrder`, and `imageUrl` is a 24 hour read link. `totalCount` is the number of matching products before paging. A variant with no inventory row shows `onHand`, `reserved` and `available` as 0.
 
 **Errors:** `400` `{ "message": "..." }` for a bad `status`, `sortBy` or `sortDir`, `page` below 1, or `pageSize` below 1 or above 50. `401` no or bad token.
+
+---
+
+<a id="prod-create"></a>
+### 32. POST /products
+
+**Token:** org.
+
+**Body** (JSON)
+```json
+{ "title": "Running Shoe", "description": "Light shoe", "categoryId": 2, "status": "DRAFT", "specifications": { "brand": "X" } }
+```
+
+| Field | Required | Rule |
+|---|---|---|
+| title | yes | max 255, cannot be empty |
+| description | no | text |
+| categoryId | no | must be a category of your org |
+| status | no | `ACTIVE` (default), `DRAFT` or `ARCHIVED` |
+| specifications | no | a JSON object. Default `{}` |
+
+**Response `201`:** `{ "productId", "title", "description", "status", "categoryId", "specifications": {...}, "createdAt", "updatedAt" }`
+
+**Errors:** `400` (bad input, bad status, specifications not an object, `"Category not found in this organisation."`)
+
+---
+
+<a id="prod-patch"></a>
+### 33. PATCH /products/{id}
+
+**Token:** org. Send only the fields to change.
+
+**Body** (JSON)
+
+| Field | Rule |
+|---|---|
+| title | max 255, cannot be empty |
+| description | text |
+| categoryId | must be a category of your org |
+| status | `ACTIVE`, `DRAFT` or `ARCHIVED` |
+| specifications | a JSON object. Replaces the whole object |
+| removeDescription | `true` clears the description. Not together with `description` |
+| removeCategory | `true` removes the category. Not together with `categoryId` |
+
+**Response `200`:** same shape as #32.
+
+**Errors:** `400` (bad input, nothing to update, category not found), `404`
+
+---
+
+<a id="prod-delete"></a>
+### 34. DELETE /products/{id}
+
+**Token:** org. Deletes the product and its images (the files too). This cannot be undone.
+
+**Response `204`**
+
+**Errors:** `404`, `409` `"This product still has N variant(s). Delete them first."` (nothing is deleted)
+
+---
+
+## Variants
+
+<a id="var-create"></a>
+### 35. POST /products/{productId}/variants
+
+**Token:** org.
+
+**Body** (JSON)
+```json
+{ "sku": "SHOE-42-BLK", "title": "Size 42 Black", "price": 4500, "attributes": { "size": "42", "color": "black" } }
+```
+
+| Field | Required | Rule |
+|---|---|---|
+| sku | yes | max 100, unique inside your org (exact match) |
+| title | no | max 255 |
+| price | yes | 0 or more, up to 2 decimals |
+| attributes | no | a JSON object. Default `{}` |
+
+No stock row is created. Stock is not handled by this endpoint.
+
+**Response `201`:** `{ "variantId", "productId", "sku", "title", "price", "attributes": {...}, "createdAt", "updatedAt" }`
+
+**Errors:** `400`, `404` product not found, `409` `"This SKU already exists in your organisation."`
+
+---
+
+<a id="var-patch"></a>
+### 36. PATCH /variants/{id}
+
+**Token:** org. Send only the fields to change.
+
+**Body** (JSON)
+
+| Field | Rule |
+|---|---|
+| sku | max 100, unique inside your org |
+| title | max 255 |
+| price | 0 or more |
+| attributes | a JSON object. Replaces the whole object |
+| removeTitle | `true` clears the title. Not together with `title` |
+
+**Response `200`:** same shape as #35.
+
+**Errors:** `400` (bad input, nothing to update), `404`, `409` SKU taken
+
+---
+
+<a id="var-delete"></a>
+### 37. DELETE /variants/{id}
+
+**Token:** org.
+
+**Response `204`**
+
+**Errors:** `404`, `409` `"This variant has a stock record, so it cannot be deleted."` or `"This variant still has N image(s). Delete them first."`
+
+---
+
+## Product images
+
+Images use the same storage rules as in **Common rules → Images** (png, jpg, jpeg, webp, max 2 MB, private blob, 24 hour read link).
+
+<a id="img-upload"></a>
+### 38. POST /products/{productId}/images
+
+**Token:** org. One image per call.
+
+**Body** (`multipart/form-data`)
+
+| Field | Required | Rule |
+|---|---|---|
+| file | yes | the image file |
+| variantId | no | the image belongs to this variant. It must be a variant of this product. Leave out for a product image |
+| isPrimary | no | `true` makes it primary and un-sets the old primary of the same group |
+| sortOrder | no | 0 or more. Default 0 |
+
+A group is the product images (no variant), or the images of one variant. The first image of a group is always primary.
+
+**Response `201`:** `{ "imageId", "productId", "variantId", "storageKey", "imageUrl", "isPrimary", "sortOrder", "createdAt" }`
+
+**Errors:** `400` (no file, wrong type or size, variant not in this product, bad sortOrder), `404` product not found, `502` upload failed (nothing is saved)
+
+---
+
+<a id="img-patch"></a>
+### 39. PATCH /images/{id}
+
+**Token:** org. Send only the fields to change.
+
+**Body** (JSON): `{ "isPrimary": true, "sortOrder": 1 }`. `isPrimary: true` un-sets the other images of the same group.
+
+**Response `200`:** same shape as #38.
+
+**Errors:** `400` (nothing to update, bad sortOrder), `404`
+
+---
+
+<a id="img-delete"></a>
+### 40. DELETE /images/{id}
+
+**Token:** org. Deletes the row and the file. If it was the primary image, the other image of the same group with the lowest `sortOrder` (then lowest `imageId`) becomes primary.
+
+**Response `204`**
+
+**Errors:** `404`
+
+---
+
+<a id="img-list"></a>
+### 41. GET /products/{productId}/images
+
+**Token:** org or user. Returns the product's own images (`variantId` is `null`) and the images of all its variants, ordered by variant, then `sortOrder`.
+
+**Response `200`**
+```json
+[
+  { "imageId": 3, "productId": 7, "variantId": null, "storageKey": "products/1/7/image-....png", "imageUrl": "https://...", "isPrimary": true, "sortOrder": 0, "createdAt": "2026-12-02T10:00:00Z" }
+]
+```
+
+**Errors:** `404` product not found
+
+---
+
+## Orders
+
+Rules for all order endpoints:
+- Token: **org or user** (permissions are not set up yet). Always limited to the org in the token.
+- **Totals are calculated by the server**, the client cannot send them: `subtotal` = sum of the item line totals, `total` = `subtotal + shippingTotal + taxTotal - discountTotal`. They are recalculated when items or `shippingTotal`, `taxTotal`, `discountTotal` change. A total below 0 gives `400`.
+- Orders **do not change stock** (no `inventory_levels` updates).
+- `orderStatus`: `PENDING` (default), `CONFIRMED`, `SHORTAGE`, `CANCELLED`, `COMPLETED`. `paymentStatus`: `UNPAID` (default), `PARTIAL`, `PAID`, `REFUNDED`. `paymentMethod`: `COD`, `CARD`, `BANK_TRANSFER`, `WALLET`. Case-insensitive on input.
+- `shopifyOrderId` is read-only here (Shopify sync fills it later).
+
+<a id="ord-list"></a>
+### 42. GET /orders
+
+**Query (all optional):** `orderStatus`, `paymentStatus`, `customerId`, `page` (1 or more, default 1), `pageSize` (1 to 50, default 20). Newest first.
+
+**Response `200`**
+```json
+{
+  "page": 1, "pageSize": 20, "totalCount": 3,
+  "items": [
+    { "orderId": 5, "customerId": 2, "customerName": "Ali", "orderStatus": "PENDING", "paymentStatus": "UNPAID", "paymentMethod": "COD",
+      "currency": "PKR", "total": 9000.00, "itemCount": 2, "placedAt": "2026-12-06T09:00:00Z", "createdAt": "2026-12-06T09:00:00Z" }
+  ]
+}
+```
+
+**Errors:** `400` bad status, `page` or `pageSize`
+
+---
+
+<a id="ord-get"></a>
+### 43. GET /orders/{id}
+
+**Response `200`** (same shape is returned by #44 and #45)
+```json
+{
+  "orderId": 5, "customerId": 2,
+  "customer": { "customerId": 2, "fullName": "Ali", "email": "ali@x.com", "phoneE164": "+923001234567" },
+  "shopifyOrderId": null,
+  "orderStatus": "PENDING", "paymentStatus": "UNPAID", "paymentMethod": "COD", "currency": "PKR",
+  "subtotal": 9000.00, "shippingTotal": 200.00, "discountTotal": 0, "taxTotal": 0, "total": 9200.00,
+  "shippingAddress": { "city": "Karachi" },
+  "note": null, "placedAt": "2026-12-06T09:00:00Z", "createdAt": "...", "updatedAt": "...",
+  "items": [
+    { "orderItemId": 9, "orderId": 5, "variantId": 12, "sku": "SHOE-42-BLK", "title": "Running Shoe - Size 42 Black",
+      "quantity": 2, "unitPrice": 4500.00, "discountTotal": 0, "lineTotal": 9000.00, "createdAt": "..." }
+  ]
+}
+```
+`customer` is `null` for a guest order.
+
+**Errors:** `404`
+
+---
+
+<a id="ord-create"></a>
+### 44. POST /orders
+
+**Body** (JSON)
+```json
+{
+  "customerId": 2, "paymentMethod": "COD", "shippingTotal": 200,
+  "shippingAddress": { "city": "Karachi" }, "note": "Call first",
+  "items": [ { "variantId": 12, "quantity": 2 }, { "title": "Gift wrap", "quantity": 1, "unitPrice": 200 } ]
+}
+```
+
+| Field | Required | Rule |
+|---|---|---|
+| items | yes | at least one item (see item rules below) |
+| customerId | no | must be a customer of your org. Leave out for a guest order |
+| orderStatus, paymentStatus, paymentMethod | no | fixed words above |
+| currency | no | 3 letters. Default is the organisation's currency |
+| shippingTotal, discountTotal, taxTotal | no | 0 or more, default 0 |
+| shippingAddress | no | a JSON object |
+| note | no | text |
+| placedAt | no | ISO date. Default is now |
+
+**Item rules** (also used by #49):
+- `quantity` is required, 1 or more.
+- With `variantId` (a variant of your org): `sku`, `title` and `unitPrice` are copied from the variant when not sent. The copied title is `Product title - Variant title`. Values you send win.
+- Without `variantId`: `title` and `unitPrice` are required.
+- `discountTotal` (default 0) cannot be more than `quantity x unitPrice`.
+
+The order and all its items are saved together, or nothing is saved.
+
+**Response `201`:** the order (shape of #43).
+
+**Errors:** `400` (bad input, bad status, customer or variant not found, missing title or unitPrice, discount too high, total below 0)
+
+---
+
+<a id="ord-patch"></a>
+### 45. PATCH /orders/{id}
+
+Send only the fields to change. Subtotal and total are recalculated.
+
+| Field | Rule |
+|---|---|
+| orderStatus, paymentStatus, paymentMethod | fixed words above |
+| customerId | must be a customer of your org |
+| currency | 3 letters |
+| shippingTotal, discountTotal, taxTotal | 0 or more |
+| shippingAddress | a JSON object. Replaces the old one |
+| note, placedAt | text / ISO date |
+| removeCustomer, removePaymentMethod, removeShippingAddress, removeNote, removePlacedAt | `true` clears that value. Not together with the value itself |
+
+**Response `200`:** the order (shape of #43).
+
+**Errors:** `400` (bad input, nothing to update, customer not found, total below 0), `404`
+
+---
+
+<a id="ord-delete"></a>
+### 46. DELETE /orders/{id}
+
+Deletes the order and all its items. This cannot be undone.
+
+**Response `204`**
+
+**Errors:** `404`, `409` `"Only PENDING or CANCELLED orders can be deleted."`
+
+---
+
+## Order items
+
+Items of a `COMPLETED` or `CANCELLED` order cannot be added, changed or removed (`409` `"Items of a COMPLETED or CANCELLED order cannot be changed."`). Every change also recalculates the order totals.
+
+<a id="oi-list"></a>
+### 47. GET /orders/{orderId}/items
+
+**Response `200`:** array of items, oldest first: `{ "orderItemId", "orderId", "variantId", "sku", "title", "quantity", "unitPrice", "discountTotal", "lineTotal", "createdAt" }`
+
+**Errors:** `404` order not found
+
+---
+
+<a id="oi-get"></a>
+### 48. GET /order-items/{id}
+
+**Response `200`:** one item (shape of #47).
+
+**Errors:** `404`
+
+---
+
+<a id="oi-create"></a>
+### 49. POST /orders/{orderId}/items
+
+**Body** (JSON): one item, see **Item rules** in #44. Example: `{ "variantId": 12, "quantity": 2 }`
+
+**Response `201`:** `{ "item": { ... }, "orderTotals": { "subtotal", "shippingTotal", "discountTotal", "taxTotal", "total" } }`
+
+**Errors:** `400`, `404` order not found, `409` order locked
+
+---
+
+<a id="oi-patch"></a>
+### 50. PATCH /order-items/{id}
+
+Send only the fields to change. The variant of an item cannot be changed: delete the item and add a new one.
+
+| Field | Rule |
+|---|---|
+| title | max 255, cannot be empty |
+| sku | max 100 |
+| quantity | 1 or more |
+| unitPrice | 0 or more |
+| discountTotal | 0 or more, cannot be more than `quantity x unitPrice` |
+| removeSku | `true` clears the sku. Not together with `sku` |
+
+**Response `200`:** `{ "item": { ... }, "orderTotals": { ... } }`
+
+**Errors:** `400` (bad input, nothing to update, discount too high, total below 0), `404`, `409` order locked
+
+---
+
+<a id="oi-delete"></a>
+### 51. DELETE /order-items/{id}
+
+Removes the item and recalculates the order totals. The last item of an order can be removed (the order then has total from shipping, tax and discount only).
+
+**Response `204`**
+
+**Errors:** `404`, `409` order locked, or `"The order discount is more than the order amount."` when the new total would be below 0

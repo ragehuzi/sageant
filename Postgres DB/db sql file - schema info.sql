@@ -173,3 +173,148 @@ CREATE TABLE product_images (
     FOREIGN KEY (org_id, product_id, variant_id)
         REFERENCES product_variants (org_id, product_id, variant_id) ON DELETE CASCADE
 );
+
+-- inventory_levels (available is calculated by the database)
+CREATE TABLE inventory_levels (
+    org_id      BIGINT      NOT NULL,
+    variant_id  BIGINT      NOT NULL,
+    on_hand     INT         NOT NULL DEFAULT 0 CHECK (on_hand >= 0),
+    reserved    INT         NOT NULL DEFAULT 0 CHECK (reserved >= 0),
+    available   INT         GENERATED ALWAYS AS (on_hand - reserved) STORED,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (org_id, variant_id),
+    FOREIGN KEY (org_id, variant_id) REFERENCES product_variants (org_id, variant_id)
+);
+
+ALTER TABLE inventory_levels
+    ADD COLUMN cost_price NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (cost_price >= 0);
+
+CREATE TABLE customers (
+    customer_id          BIGSERIAL PRIMARY KEY,
+    org_id               BIGINT       NOT NULL REFERENCES organisations(org_id),
+    full_name            VARCHAR(150),
+    email                VARCHAR(150),
+    phone_e164           VARCHAR(20),          -- e.g. +923001234567
+    default_address      JSONB,
+    notes                TEXT,
+    created_at           TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_at           TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    UNIQUE (org_id, customer_id)
+);
+
+-- one email per org (case-insensitive), NULL allowed many times
+CREATE UNIQUE INDEX ux_customers_org_email ON customers (org_id, lower(email));
+
+-- one phone per org, NULL allowed many times
+CREATE UNIQUE INDEX ux_customers_org_phone ON customers (org_id, phone_e164);
+
+
+CREATE TABLE orders (
+    order_id            BIGSERIAL PRIMARY KEY,
+    org_id              BIGINT        NOT NULL REFERENCES organisations(org_id),
+    customer_id         BIGINT,                      -- nullable: guest orders
+    shopify_order_id    BIGINT,                      -- Shopify's id, for sync and dedup
+    order_status    VARCHAR(20)   NOT NULL DEFAULT 'PENDING'
+                    CHECK (order_status IN ('PENDING','CONFIRMED','SHORTAGE',
+                                            'CANCELLED','COMPLETED')),
+    payment_status  VARCHAR(20)   NOT NULL DEFAULT 'UNPAID'
+                    CHECK (payment_status IN ('UNPAID','PARTIAL','PAID','REFUNDED')),
+    payment_method  VARCHAR(20)   CHECK (payment_method IN ('COD','CARD','BANK_TRANSFER','WALLET')),
+    currency            CHAR(3)       NOT NULL DEFAULT 'PKR',
+    subtotal            NUMERIC(12,2) NOT NULL DEFAULT 0,
+    shipping_total      NUMERIC(12,2) NOT NULL DEFAULT 0,
+    discount_total      NUMERIC(12,2) NOT NULL DEFAULT 0,
+    tax_total           NUMERIC(12,2) NOT NULL DEFAULT 0,
+    total               NUMERIC(12,2) NOT NULL DEFAULT 0,
+    shipping_address    JSONB,
+    note                TEXT,
+    placed_at           TIMESTAMPTZ,                 -- when the customer ordered
+    created_at          TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    UNIQUE (org_id, order_id),
+    FOREIGN KEY (org_id, customer_id) REFERENCES customers (org_id, customer_id)
+);
+
+-- one Shopify order per org (NULL allowed for orders not from Shopify)
+CREATE UNIQUE INDEX ux_orders_org_shopify ON orders (org_id, shopify_order_id);
+
+CREATE INDEX ix_orders_customer ON orders (org_id, customer_id);
+CREATE INDEX ix_orders_status   ON orders (org_id, order_status);
+CREATE INDEX ix_orders_placed   ON orders (org_id, placed_at DESC);
+
+CREATE TABLE order_items (
+    order_item_id          BIGSERIAL PRIMARY KEY,
+    org_id                 BIGINT        NOT NULL,
+    order_id               BIGINT        NOT NULL,
+    variant_id             BIGINT,                      -- NULL if the Shopify item has no matching variant
+    shopify_line_item_id   BIGINT,                      -- Shopify's line id, for sync and dedup
+    sku                    VARCHAR(100),                -- copied at order time
+    title                  VARCHAR(255)  NOT NULL,      -- copied at order time
+    quantity               INT           NOT NULL CHECK (quantity > 0),
+    unit_price             NUMERIC(12,2) NOT NULL CHECK (unit_price >= 0),   -- copied at order time
+    discount_total         NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (discount_total >= 0),
+    line_total             NUMERIC(12,2) GENERATED ALWAYS AS (quantity * unit_price - discount_total) STORED,
+    created_at             TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    UNIQUE (org_id, order_item_id),
+    FOREIGN KEY (org_id, order_id)   REFERENCES orders (org_id, order_id) ON DELETE CASCADE,
+    FOREIGN KEY (org_id, variant_id) REFERENCES product_variants (org_id, variant_id)
+);
+
+-- one Shopify line per org (NULL allowed for items not from Shopify)
+CREATE UNIQUE INDEX ux_order_items_org_shopify ON order_items (org_id, shopify_line_item_id);
+
+CREATE INDEX ix_order_items_order   ON order_items (org_id, order_id);
+CREATE INDEX ix_order_items_variant ON order_items (org_id, variant_id);
+
+
+CREATE TABLE suppliers (
+    supplier_id   BIGSERIAL PRIMARY KEY,
+    org_id        BIGINT       NOT NULL REFERENCES organisations(org_id),
+    name          VARCHAR(150) NOT NULL,
+    email         VARCHAR(150),
+    phone         VARCHAR(20),
+    address       TEXT,
+    notes         TEXT,
+    is_active     BOOLEAN      NOT NULL DEFAULT TRUE,
+    created_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    UNIQUE (org_id, supplier_id),
+    UNIQUE (org_id, name)
+);
+
+CREATE TABLE purchases (
+    purchase_id      BIGSERIAL PRIMARY KEY,
+    org_id           BIGINT        NOT NULL,
+    supplier_id      BIGINT        NOT NULL,
+    status           VARCHAR(20)   NOT NULL DEFAULT 'DRAFT'
+                     CHECK (status IN ('DRAFT','ORDERED','PARTIAL','RECEIVED','CANCELLED')),
+    currency         CHAR(3)       NOT NULL DEFAULT 'PKR',
+    total_cost       NUMERIC(12,2) NOT NULL DEFAULT 0,
+    expected_date    DATE,
+    received_at      TIMESTAMPTZ,
+    note             TEXT,
+    created_by       BIGINT,
+    created_at       TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    updated_at       TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    UNIQUE (org_id, purchase_id),
+    FOREIGN KEY (org_id, supplier_id) REFERENCES suppliers (org_id, supplier_id),
+    FOREIGN KEY (org_id, created_by)  REFERENCES users (org_id, user_id)
+);
+CREATE INDEX ix_purchases_supplier ON purchases (org_id, supplier_id);
+CREATE INDEX ix_purchases_status   ON purchases (org_id, status);
+
+CREATE TABLE purchase_items (
+    purchase_item_id   BIGSERIAL PRIMARY KEY,
+    org_id             BIGINT        NOT NULL,
+    purchase_id        BIGINT        NOT NULL,
+    variant_id         BIGINT        NOT NULL,
+    quantity_ordered   INT           NOT NULL CHECK (quantity_ordered > 0),
+    quantity_received  INT           NOT NULL DEFAULT 0 CHECK (quantity_received >= 0),
+    unit_cost          NUMERIC(12,2) NOT NULL CHECK (unit_cost >= 0),
+    line_cost          NUMERIC(12,2) GENERATED ALWAYS AS (quantity_ordered * unit_cost) STORED,
+    created_at         TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    UNIQUE (org_id, purchase_id, variant_id),           -- one line per variant in a purchase
+    CHECK (quantity_received <= quantity_ordered),
+    FOREIGN KEY (org_id, purchase_id) REFERENCES purchases (org_id, purchase_id) ON DELETE CASCADE,
+    FOREIGN KEY (org_id, variant_id)  REFERENCES product_variants (org_id, variant_id)
+);

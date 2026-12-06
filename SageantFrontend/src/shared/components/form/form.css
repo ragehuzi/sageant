@@ -41,7 +41,29 @@
   transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
 }
 
-.field input::placeholder {
+.field textarea {
+  display: block;
+  width: 100%;
+  min-height: 6rem;
+  padding: 0.625rem 0.875rem;
+  border: 1.5px solid color-mix(in srgb, var(--slate) 35%, var(--white));
+  border-radius: 0.75rem;
+  background: var(--white);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+
+.field textarea:focus-visible {
+  outline: none;
+  border-color: var(--jade-strong);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--jade) 30%, transparent);
+}
+
+.field input::placeholder,
+.field textarea::placeholder {
   color: color-mix(in srgb, var(--slate) 65%, var(--white));
 }
 
