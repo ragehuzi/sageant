@@ -255,8 +255,115 @@
   padding: 0.5rem 0;
 }
 
-.inv-cat .ui-lrow-title {
-  padding-left: calc(var(--depth, 0) * 1.5rem);
+/* ---------- Categories tree: category › sub-category › products ---------- */
+.ui-lrow.inv-trow {
+  min-height: 3rem;
+}
+
+/* The tree cell covers the first two columns; depth indents it under its parent */
+.inv-tree-cell {
+  grid-column: 1 / span 2;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  padding-left: calc(var(--depth, 0) * 1.75rem);
+}
+
+button.inv-tree-cell {
+  justify-self: start;
+  max-width: 100%;
+  margin: -0.25rem 0;
+  padding-block: 0.25rem;
+  padding-right: 0.5rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.inv-tree-cell:focus-visible {
+  outline: 2px solid var(--jade-strong);
+  outline-offset: 2px;
+}
+
+.inv-tree-chev {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.375rem;
+  color: var(--slate);
+  transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.inv-tree-chev .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  transform: rotate(-90deg);
+  transition: transform 0.2s var(--ease);
+}
+
+.inv-trow.is-open .inv-tree-chev .icon {
+  transform: none;
+}
+
+.inv-trow--cat:not(.is-static):hover .inv-tree-chev {
+  background: var(--mint-soft);
+  color: var(--teal);
+}
+
+.inv-tree-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  color: var(--teal);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.inv-trow--product .inv-tree-name {
+  font-weight: 600;
+}
+
+.inv-tree-link {
+  text-decoration: none;
+}
+
+.inv-tree-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.inv-trow--product .inv-status {
+  flex: none;
+}
+
+/* Open categories read as section headers for what sits inside them */
+.inv-trow--cat.is-open {
+  background: color-mix(in srgb, var(--mint-soft) 22%, var(--white));
+}
+
+.inv-trow--cat.is-open:hover {
+  background: color-mix(in srgb, var(--mint-soft) 40%, var(--white));
+}
+
+.inv-tree-note {
+  font-size: 0.875rem;
+  color: var(--terracotta-ink);
+}
+
+.inv-tree-all .icon {
+  transition: transform 0.2s var(--ease);
+}
+
+.inv-tree-all .icon.is-up {
+  transform: rotate(180deg);
 }
 
 .inv-cat-icon {
@@ -268,10 +375,6 @@
 .inv-cat-icon .icon {
   width: 1.25rem;
   height: 1.25rem;
-}
-
-.inv-cat {
-  min-height: 3rem;
 }
 
 /* ---------- Form view ---------- */
@@ -693,12 +796,19 @@
     grid-row: 1;
   }
 
-  .inv-cat {
-    grid-template-columns: 1.5rem minmax(0, 1fr) auto auto;
+  .ui-lrow.inv-trow {
+    grid-template-columns: minmax(0, 1fr) auto auto;
   }
 
-  .inv-cat > .inv-num {
+  .inv-tree-cell {
+    grid-column: 1;
+    padding-left: calc(var(--depth, 0) * 1rem);
+  }
+
+  .ui-lrow.inv-trow > .ui-lrow-actions {
     grid-column: auto;
+    justify-content: flex-end;
+    margin-left: 0;
   }
 }
 
