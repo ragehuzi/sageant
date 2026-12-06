@@ -1,18 +1,28 @@
 # Sageant agents
 
-Supervisor + Order, Inventory and Notification agents. They act **only** through the Sageant API,
+Supervisor + Order, Inventory and Notification agents, built with [CrewAI](https://docs.crewai.com). They act **only** through the Sageant API,
 using the signed-in person's own token, so an agent can never do more than that person's role allows.
 Every tool call is logged as a step of an agent run (the API masks phone numbers and secrets).
 
 | File | What it is |
 |---|---|
 | `app.py` | Web service: `POST /agents/run`, `GET /agents/health` |
-| `supervisor.py` | Picks the intent and runs the workflow (3 intents for FYP-I) |
-| `order_agent.py` | Tools: `load_new_orders`, `tag_orders`, `get_order` |
-| `inventory_agent.py` | Tools: `check_stock`, `list_shortages`, `list_products` |
-| `notification_agent.py` | Tool: `draft_delay_notices` (drafts only; staff approve before sending) |
+| `supervisor.py` | Picks the intent and kicks off a CrewAI `Crew` (sequential tasks) for it (3 intents for FYP-I) |
+| `order_agent.py` | CrewAI agent + tools: `load_new_orders`, `tag_short_orders`, `get_order` |
+| `inventory_agent.py` | CrewAI agent + tools: `check_stock`, `list_shortages`, `list_products` |
+| `notification_agent.py` | CrewAI agent + tool: `draft_delay_notices` (drafts only; staff approve before sending) |
+| `workflow.py` | Run state shared by the tools of one run, and the `StateTool` base class (a CrewAI `BaseTool`) |
 | `api_client.py` | Calls the API and logs each call as a run step |
-| `llm.py` | Optional LLM that picks the intent; keyword rules are used when it is off |
+| `llm.py` | The CrewAI `LLM` for the agents and the intent router; keyword rules are used when it is off |
+
+### How the crew is kept safe
+
+- Tools take **no input from the model**. The orders to tag or notify come from `check_stock`'s result,
+  and the order number comes from the request text, so a model can't act on the wrong orders.
+- Each tool runs **at most once** per run (no double tags, no duplicate drafts).
+- After the crew, the supervisor runs any step the agents skipped, in order (`engine: crewai+fallback`).
+- The summary is written from the tool results, not from the model's text.
+- Without an LLM there is no crew: the same tools run in order (`engine: rules`).
 
 ## Intents
 
@@ -45,5 +55,7 @@ They reset when the API restarts. Shopify and WhatsApp run in **sample mode**: n
 
 Set `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY` in `.env` (examples in `.env.example`).
 Any OpenAI-compatible chat API works, for example Hugging Face Inference Providers with an open model
-such as Llama or Qwen, or a local Ollama. The LLM only chooses the intent; stock maths, approvals and
-message text stay plain code. If the LLM fails, the keyword rules are used.
+such as Llama or Qwen, or a local Ollama. The LLM picks the intent and drives the CrewAI agents through
+their tasks; stock maths, approvals and message text stay in the API. If the LLM fails, the keyword rules
+pick the intent and the supervisor finishes the workflow. Pick a model that supports tool calling
+(Llama 3.1+, Qwen 2.5+). CrewAI telemetry is switched off in `config.py`.

@@ -1,6 +1,9 @@
-"""Optional LLM, used only to pick the intent. Any OpenAI-compatible chat API works:
-Hugging Face Inference Providers (router) or a local Ollama. Without settings the rules are used."""
-import httpx
+"""The LLM behind the CrewAI agents and the intent router. Any OpenAI-compatible chat API works:
+Hugging Face Inference Providers (router) or a local Ollama (http://localhost:11434/v1).
+Without settings there is no crew: the workflows run their tools in order and keyword rules pick the intent."""
+from functools import lru_cache
+
+from crewai import LLM
 
 from config import settings
 
@@ -19,20 +22,31 @@ def enabled() -> bool:
     return bool(settings.llm_base_url and settings.llm_model)
 
 
+def _make(**extra) -> LLM:
+    return LLM(
+        # "openai/" = the OpenAI-compatible chat API at base_url, not OpenAI itself
+        model=f"openai/{settings.llm_model}",
+        base_url=settings.llm_base_url,
+        api_key=settings.llm_api_key or "none",  # a local Ollama needs no key, but the client wants one
+        temperature=0,
+        timeout=60,
+        **extra,
+    )
+
+
+@lru_cache(maxsize=1)
+def agent_llm() -> LLM:
+    """The LLM the agents use to work through their tasks."""
+    return _make()
+
+
+@lru_cache(maxsize=1)
+def router_llm() -> LLM:
+    return _make(max_tokens=10)
+
+
 def classify(text: str) -> str | None:
     """Returns one intent, or None when the model's answer can't be used."""
-    headers = {"Authorization": f"Bearer {settings.llm_api_key}"} if settings.llm_api_key else {}
-    res = httpx.post(
-        f"{settings.llm_base_url}/chat/completions",
-        headers=headers,
-        json={
-            "model": settings.llm_model,
-            "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
-            "temperature": 0,
-            "max_tokens": 10,
-        },
-        timeout=20,
-    )
-    res.raise_for_status()
-    answer = res.json()["choices"][0]["message"]["content"].strip().lower()
+    answer = router_llm().call([{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}])
+    answer = str(answer).strip().lower()
     return next((i for i in INTENTS if i in answer), None)

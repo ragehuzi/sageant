@@ -1,23 +1,56 @@
 """Order Agent: loads new orders from Shopify and keeps their tags up to date."""
-from api_client import Run
+from crewai import Agent
+
+from workflow import SHORTAGE_TAG, StateTool
+
+NAME = "order"
 
 
-class OrderAgent:
-    name = "order"
-    role = "Order Agent"
-    goal = "Load new orders from Shopify and mark the ones that need attention."
+class LoadNewOrders(StateTool):
+    name: str = "load_new_orders"
+    description: str = "Pull new orders from Shopify into Sageant. Takes no input. Returns how many were added."
 
-    def __init__(self, run: Run):
-        self.run = run
+    def act(self):
+        return self.state.call(NAME, self.name, "POST", "/api/sageant/orders/sync", {})
 
-    # tool: pull new orders from Shopify into Sageant (sample mode makes 3)
-    def load_new_orders(self) -> dict:
-        return self.run.tool(self.name, "load_new_orders", "POST", "/api/sageant/orders/sync", {})
 
-    # tool: add a tag to orders in Sageant and Shopify
-    def tag_orders(self, order_ids: list[int], tag: str) -> dict:
-        return self.run.tool(self.name, "tag_orders", "POST", "/api/sageant/orders/tag", {"orderIds": order_ids, "tag": tag})
+class TagShortOrders(StateTool):
+    name: str = "tag_short_orders"
+    description: str = (
+        f"Tag every order that check_stock found short as '{SHORTAGE_TAG}', in Sageant and Shopify. "
+        "Takes no input. Use it only after check_stock."
+    )
 
-    # tool: look up one order by its number, e.g. 1005 or #1005
-    def get_order(self, number: str) -> dict:
-        return self.run.tool(self.name, "get_order", "GET", f"/api/sageant/orders/by-number/{number.lstrip('#')}")
+    def done(self) -> bool:
+        # nothing to tag is also done
+        return super().done() or ("check_stock" in self.state.results and not self.state.short_ids())
+
+    def act(self):
+        if "check_stock" not in self.state.results:
+            return {"message": "Stock has not been checked yet; nothing tagged."}
+        ids = self.state.short_ids()
+        if not ids:
+            return {"message": "No short orders; nothing to tag.", "taggedCount": 0}
+        return self.state.call(NAME, self.name, "POST", "/api/sageant/orders/tag", {"orderIds": ids, "tag": SHORTAGE_TAG})
+
+
+class GetOrder(StateTool):
+    name: str = "get_order"
+    description: str = "Look up the order the person asked about (its number is already known). Takes no input."
+
+    def act(self):
+        number = (self.state.order_number or "").lstrip("#")
+        return self.state.call(NAME, self.name, "GET", f"/api/sageant/orders/by-number/{number}")
+
+
+def make_agent(llm, tools: list[StateTool]) -> Agent:
+    return Agent(
+        role="Order Agent",
+        goal="Load new orders from Shopify and mark the ones that need attention.",
+        backstory="You look after a small online shop's orders. You only act through your tools and never invent order data.",
+        tools=tools,
+        llm=llm,
+        allow_delegation=False,
+        max_iter=4,
+        verbose=False,
+    )

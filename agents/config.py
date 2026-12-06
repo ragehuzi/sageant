@@ -6,6 +6,10 @@ from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).with_name(".env"))
 
+# CrewAI sends anonymous usage telemetry by default; keep run data on this machine
+os.environ.setdefault("CREWAI_DISABLE_TELEMETRY", "true")
+os.environ.setdefault("OTEL_SDK_DISABLED", "true")
+
 
 class Settings:
     # the Sageant .NET API; agents act only through it, never the database

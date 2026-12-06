@@ -16,7 +16,7 @@ class RunRequest(BaseModel):
 
 @app.get("/agents/health")
 def health():
-    return {"ok": True, "router": "llm" if llm.enabled() else "rules"}
+    return {"ok": True, "router": "llm" if llm.enabled() else "rules", "agents": "crewai" if llm.enabled() else "rules"}
 
 
 # POST /agents/run  body: { "request": "Check the new orders" }  header: Authorization: Bearer <token>
