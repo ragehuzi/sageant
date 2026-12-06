@@ -9,7 +9,7 @@ import { Link, navigate } from '@/shared/lib/nav.jsx'
 import { useSession } from '@/shared/lib/session.js'
 import { can } from '@/shared/lib/access.js'
 import { useQuery } from '@/shared/lib/cache.js'
-import { CATEGORIES_KEY, createProduct, deleteProduct, deleteVariant, listCategories, STATUS_LABEL, STATUSES, updateProduct } from './api.js'
+import { CATEGORIES_KEY, createProduct, createVariant, deleteProduct, deleteVariant, listCategories, STATUS_LABEL, STATUSES, updateProduct, uploadImage } from './api.js'
 import ImageManager from './ImageManager.jsx'
 import PairsEditor, { fromRows, toRows } from './PairsEditor.jsx'
 import { StatusChip, Thumb } from './parts.jsx'
@@ -20,6 +20,8 @@ import { priceText } from './format.js'
 // products: title VARCHAR(255) NOT NULL, description TEXT, category_id (optional), status ACTIVE/DRAFT/ARCHIVED,
 // specifications JSONB (header -> detail, any headers).
 const MAX_TITLE = 255
+const PRODUCT_IMAGES = 1 // a product has one picture; each variant can have up to 5
+const DRAFT_COLS = '3rem minmax(9rem, 1.3fr) minmax(0, 1.4fr) 6.5rem 9rem'
 const SPEC_HINTS = ['Brand', 'Model', 'Processor', 'RAM', 'Storage', 'Display', 'Graphics', 'Battery', 'Weight', 'Warranty', 'Material', 'Dimensions']
 const VARIANT_COLS = '3rem minmax(9rem, 1.3fr) minmax(0, 1.4fr) 6.5rem 5.5rem 6.5rem'
 
@@ -49,6 +51,11 @@ export default function ProductEditor({ productId }) {
   const [flash] = useState(() => takeFlash())
   const [dialog, setDialog] = useState(null) // null | { variantId: number | null, created?: boolean }
   const [variantError, setVariantError] = useState('')
+  // Creating: the picture and variants are held here until "Create product" sends everything.
+  const [newImages, setNewImages] = useState([])
+  const [drafts, setDrafts] = useState([])
+  const [draftDialog, setDraftDialog] = useState(null) // null | { key?: string }
+  const [progress, setProgress] = useState('')
 
   // Fill once, when the product first arrives (a background refresh never undoes typing).
   const filled = useRef(false)
@@ -77,7 +84,10 @@ export default function ProductEditor({ productId }) {
 
   function problem() {
     if (!form.title.trim()) return 'Enter the product name.'
-    return fromRows(rows, 'specification').error ?? ''
+    const specError = fromRows(rows, 'specification').error
+    if (specError) return specError
+    if (!editing && !drafts.length) return 'Add at least one variant (SKU and price) before creating the product.'
+    return ''
   }
 
   async function onSubmit(e) {
@@ -92,11 +102,46 @@ export default function ProductEditor({ productId }) {
         const body = { title: form.title.trim(), status: form.status, specifications }
         if (form.description.trim()) body.description = form.description.trim()
         if (form.categoryId) body.categoryId = Number(form.categoryId)
+        setProgress('Saving the product')
         const saved = await createProduct(body)
-        commitProduct({ images: [], variants: [], ...saved })
+        const record = { images: [], variants: [], ...saved }
+        const failed = []
+        const addImages = async (images, variantId) => {
+          const out = []
+          for (const img of [...images].sort((a, b) => a.sortOrder - b.sortOrder)) {
+            try {
+              const up = await uploadImage(saved.productId, { file: img.file, variantId, isPrimary: out.length === 0 })
+              out.push({ imageId: up.imageId, imageUrl: up.imageUrl, isPrimary: up.isPrimary, sortOrder: up.sortOrder })
+            } catch {
+              failed.push(variantId ? 'a variant image' : 'the product image')
+            }
+          }
+          return out
+        }
+        if (newImages.length) {
+          setProgress('Uploading the image')
+          record.images = await addImages(newImages.slice(0, PRODUCT_IMAGES), null)
+        }
+        for (const d of drafts) {
+          setProgress(`Saving variant ${d.sku}`)
+          try {
+            const v = await createVariant(saved.productId, {
+              sku: d.sku,
+              ...(d.title ? { title: d.title } : {}),
+              price: Number(d.price),
+              attributes: d.attributes,
+            })
+            record.variants.push({ stock: { onHand: 0, reserved: 0, available: 0 }, ...v, images: await addImages(d.images, v.variantId) })
+          } catch (err) {
+            failed.push(`variant ${d.sku} (${err.message})`)
+          }
+        }
+        record.variants.sort((a, b) => a.sku.localeCompare(b.sku))
+        commitProduct(record)
         recheckProducts()
-        setFlash('Product created. Now add images and variants.')
-        navigate(`/inventory/products/edit?id=${saved.productId}`)
+        if (failed.length) setFlash(`${saved.title} was created, but ${failed.join(', ')} could not be saved. Add ${failed.length === 1 ? 'it' : 'them'} again below.`, 'error')
+        else setFlash(`${saved.title} created.`)
+        navigate(failed.length ? `/inventory/products/edit?id=${saved.productId}` : '/inventory/products')
       } else {
         const body = {}
         if (form.title.trim() !== product.title) body.title = form.title.trim()
@@ -121,6 +166,7 @@ export default function ProductEditor({ productId }) {
     } catch (err) {
       setError(err.message)
       setSaving(false)
+      setProgress('')
     }
   }
 
@@ -255,13 +301,69 @@ export default function ProductEditor({ productId }) {
           />
         </fieldset>
 
-        {editing ? (
+        {!editing ? (
+          <fieldset className="inv-fieldset" disabled={!editable || saving}>
+            <h3 className="ui-fsec">Product image</h3>
+            <ImageManager local max={PRODUCT_IMAGES} images={newImages} onChange={setNewImages} />
+
+            <h3 className="ui-fsec inv-fsec-row">
+              Variants
+              <button type="button" className="btn btn-outline btn-small" onClick={() => setDraftDialog({})}>
+                <Icon name="plus" />
+                Add variant
+              </button>
+            </h3>
+            {drafts.length === 0 ? (
+              <p className="inv-pairs-empty">Add at least one variant. A variant is one buyable version, like “16 GB · Black”, with its own SKU, price, attributes and up to 5 images.</p>
+            ) : (
+              <div className="ui-ltable inv-vtable" style={{ '--ui-cols': DRAFT_COLS }}>
+                <ListColumns columns={['Variant', 'Attributes', 'Price', '']} />
+                <ul className="ui-lrows">
+                  {drafts.map((d) => (
+                    <li key={d.key} className="ui-lrow inv-lrow">
+                      <Thumb src={primaryImage(d.images)?.imageUrl ?? null} name={d.title || d.sku} size="sm" />
+                      <div className="ui-lrow-title">
+                        <h3>
+                          <button type="button" className="inv-linkish" onClick={() => setDraftDialog({ key: d.key })}>
+                            {d.title || d.sku}
+                          </button>
+                        </h3>
+                        <span>{d.title ? d.sku : ''}</span>
+                      </div>
+                      <div className="ui-lrow-body">
+                        {Object.keys(d.attributes).length ? (
+                          <ul className="inv-chips">
+                            {Object.entries(d.attributes).map(([k, val]) => (
+                              <li key={k} title={`${k}: ${val}`}>
+                                <b>{k}</b> {String(val)}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <span className="ui-muted">{d.images.length} of 5 images</span>
+                        )}
+                      </div>
+                      <span className="inv-num">{priceText(Number(d.price), session?.currency)}</span>
+                      <div className="ui-lrow-actions">
+                        <button type="button" className="ui-link-btn" onClick={() => setDraftDialog({ key: d.key })}>
+                          Edit
+                        </button>
+                        <ConfirmButton label="Remove" question="Remove?" onConfirm={() => setDrafts((l) => l.filter((x) => x.key !== d.key))} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </fieldset>
+        ) : (
           <>
-            <h3 className="ui-fsec">Images</h3>
+            <h3 className="ui-fsec">Product image</h3>
             <ImageManager
               productId={product.productId}
               images={product.images ?? []}
               canEdit={canUpdate}
+              max={PRODUCT_IMAGES}
               onChange={(images) => changeProduct(product.productId, (p) => ({ ...p, images }))}
             />
 
@@ -319,8 +421,6 @@ export default function ProductEditor({ productId }) {
               </div>
             )}
           </>
-        ) : (
-          <p className="ui-muted inv-after-note">After you save, you can add up to 5 images and any number of variants (each with its own SKU, price, attributes and images).</p>
         )}
 
         <Notice kind="error">{error}</Notice>
@@ -335,11 +435,28 @@ export default function ProductEditor({ productId }) {
           </Link>
           {editable && (
             <button type="submit" className="btn btn-primary" disabled={saving}>
-              {saving ? <Busy>Saving</Busy> : editing ? 'Save changes' : 'Create product'}
+              {saving ? <Busy>{progress || 'Saving'}</Busy> : editing ? 'Save changes' : 'Create product'}
             </button>
           )}
         </div>
       </form>
+
+      {draftDialog && (
+        <Dialog wide title={draftDialog.key ? 'Edit variant' : 'Add a variant'} subtitle={form.title.trim() || 'New product'} onClose={() => setDraftDialog(null)}>
+          <VariantForm
+            key={draftDialog.key ?? 'new'}
+            dialog
+            draft
+            initial={drafts.find((d) => d.key === draftDialog.key) ?? null}
+            takenSkus={drafts.filter((d) => d.key !== draftDialog.key).map((d) => d.sku)}
+            onClose={() => setDraftDialog(null)}
+            onDraftSave={(v) => {
+              setDrafts((l) => (l.some((x) => x.key === v.key) ? l.map((x) => (x.key === v.key ? v : x)) : [...l, v]))
+              setDraftDialog(null)
+            }}
+          />
+        </Dialog>
+      )}
 
       {dialog && (
         <Dialog

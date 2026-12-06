@@ -56,10 +56,12 @@ export default function VariantsTab() {
   return (
     <div className="inv-tab">
       <div className="ui-list-head">
-        <StatusFilter value={status} onChange={(s) => { setStatus(s); setShownCount(PAGE) }} onPrefetch={prefetchStatus} />
+        <div className="inv-toolbar-start">
+          <ListSearch value={query} onChange={(v) => { setQuery(v); setShownCount(PAGE) }} label="Search variants, SKUs or products" />
+        </div>
         <div className="inv-toolbar-end">
           <p className="ui-list-count">{products ? `${filtered.length} ${filtered.length === 1 ? 'variant' : 'variants'}` : ''}</p>
-          {rows.length > 0 && <ListSearch value={query} onChange={(v) => { setQuery(v); setShownCount(PAGE) }} label="Search variants, SKUs or products" />}
+          <StatusFilter value={status} onChange={(s) => { setStatus(s); setShownCount(PAGE) }} onPrefetch={prefetchStatus} />
         </div>
       </div>
 

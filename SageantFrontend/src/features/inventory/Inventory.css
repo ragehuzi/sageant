@@ -760,8 +760,13 @@
   white-space: nowrap;
 }
 
-.inv-toolbar-end .ui-search {
-  width: 17rem;
+.inv-toolbar-start {
+  flex: 1 1 18rem;
+  max-width: 26rem;
+}
+
+.inv-toolbar-start .ui-search {
+  width: 100%;
 }
 
 .inv-lrow .ui-lrow-actions {
@@ -787,8 +792,9 @@
     flex-wrap: wrap;
   }
 
-  .inv-toolbar-end .ui-search {
-    width: 100%;
+  .inv-toolbar-start {
+    flex-basis: 100%;
+    max-width: none;
   }
 }
 

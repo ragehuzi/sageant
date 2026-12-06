@@ -8,11 +8,13 @@ import { deleteImage, MAX_IMAGES, updateImage, uploadImage } from './api.js'
 
 const MAX_SOURCE_BYTES = 10 * 1024 * 1024 // picked file; the cropped square must be under 2 MB
 
-// Up to 5 images for a product (variantId null) or for one variant. The primary image is the
+// Up to `max` images (5 by default; a product itself has just 1) for a product (variantId null) or
+// for one variant. With `local`, nothing is sent: the cropped pictures are held in the browser
+// (each carries its `file`) until the parent record is saved. The primary image is the
 // thumbnail in lists; the others show when the product is opened. Changes are saved at once:
 // add (crop to a square first), make primary, remove. `images` come from the remembered product
 // and `onChange(newImages)` writes the result back, so lists update without reloading.
-export default function ImageManager({ productId, variantId = null, images, onChange, canEdit = true }) {
+export default function ImageManager({ productId, variantId = null, images, onChange, canEdit = true, max = MAX_IMAGES, local = false }) {
   const [raw, setRaw] = useState(null) // picked file waiting in the cropper
   const [busy, setBusy] = useState(false) // an upload is running
   const [workingId, setWorkingId] = useState(null) // image being made primary / removed
@@ -23,7 +25,8 @@ export default function ImageManager({ productId, variantId = null, images, onCh
   useEffect(() => () => (live.current = false), [])
 
   const list = [...images].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.sortOrder - b.sortOrder || a.imageId - b.imageId)
-  const full = list.length >= MAX_IMAGES
+  const full = list.length >= max
+  const many = max > 1
 
   function pick(e) {
     const file = e.target.files?.[0] ?? null
@@ -41,6 +44,12 @@ export default function ImageManager({ productId, variantId = null, images, onCh
     setBusy(true)
     setError('')
     try {
+      if (local) {
+        const order = Math.max(-1, ...images.map((i) => i.sortOrder)) + 1
+        const added = { imageId: `local-${Date.now()}-${order}`, imageUrl: URL.createObjectURL(file), file, isPrimary: list.length === 0, sortOrder: order }
+        onChange([...images, added])
+        return
+      }
       const saved = await uploadImage(productId, { file, variantId, isPrimary: list.length === 0 })
       const added = { imageId: saved.imageId, imageUrl: saved.imageUrl, isPrimary: saved.isPrimary, sortOrder: saved.sortOrder }
       onChange([...(saved.isPrimary ? images.map((i) => ({ ...i, isPrimary: false })) : images), added])
@@ -55,7 +64,7 @@ export default function ImageManager({ productId, variantId = null, images, onCh
     setWorkingId(img.imageId)
     setError('')
     try {
-      await updateImage(img.imageId, { isPrimary: true })
+      if (!local) await updateImage(img.imageId, { isPrimary: true })
       onChange(images.map((i) => ({ ...i, isPrimary: i.imageId === img.imageId })))
     } catch (err) {
       if (live.current) setError(err.message)
@@ -68,7 +77,8 @@ export default function ImageManager({ productId, variantId = null, images, onCh
     setWorkingId(img.imageId)
     setError('')
     try {
-      await deleteImage(img.imageId)
+      if (local) URL.revokeObjectURL(img.imageUrl)
+      else await deleteImage(img.imageId)
       const rest = images.filter((i) => i.imageId !== img.imageId)
       // the API hands "primary" to the lowest sort order when the primary one is removed
       if (img.isPrimary && rest.length) {
@@ -154,15 +164,17 @@ export default function ImageManager({ productId, variantId = null, images, onCh
           <li>
             <button type="button" className="inv-img-add" onClick={() => input.current?.click()}>
               <Icon name="plus" />
-              <span>{list.length ? 'Add image' : 'Add first image'}</span>
+              <span>{many ? (list.length ? 'Add image' : 'Add first image') : 'Add image'}</span>
             </button>
           </li>
         )}
       </ul>
 
       <p className="inv-img-count">
-        {list.length} of {MAX_IMAGES} images. {list.length ? 'The primary image is the thumbnail in lists.' : 'The first image becomes the primary one.'}
-        {full && ' Remove one to add another.'}
+        {many ? `${list.length} of ${max} images. ` : 'The image is the thumbnail in lists. '}
+        {many && (list.length ? 'The primary image is the thumbnail in lists.' : 'The first image becomes the primary one.')}
+        {full && (many ? ' Remove one to add another.' : ' Remove it to add another.')}
+        {local && ' Uploaded when you save.'}
       </p>
       <Notice kind="error">{error}</Notice>
     </div>

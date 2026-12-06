@@ -25,7 +25,8 @@ async function call(path, { method = 'GET', body, form } = {}) {
 export const STATUSES = ['ACTIVE', 'DRAFT', 'ARCHIVED']
 export const STATUS_LABEL = { ACTIVE: 'Active', DRAFT: 'Draft', ARCHIVED: 'Archived' }
 export const CATEGORIES_KEY = 'categories'
-export const productsKey = (status) => `products:${status}`
+// A search gets its own remembered list (`products:ACTIVE:shoe`); the plain one is `products:ACTIVE`.
+export const productsKey = (status, search = '') => `products:${status}${search ? `:${search.toLowerCase()}` : ''}`
 export const productKey = (id) => `product:${id}`
 
 // ---------- Categories (a tree per organisation, sent as a flat list) ----------
@@ -43,10 +44,11 @@ const PAGE = 50 // the API's largest page
 // Every product with this status, with its variants, stock and images (pages of 50 joined).
 // Items: { productId, title, status, categoryId, createdAt, images[], variants[] } and, once the API
 // sends them, `description` and `specifications` (and `attributes` on each variant).
-export async function listAllProducts(status) {
+// `search` is the API's own search (product title or any variant SKU, ignoring case).
+export async function listAllProducts(status, search = '') {
   const items = []
   for (let page = 1; page <= 20; page += 1) {
-    const data = await call(`/products?status=${status}&page=${page}&pageSize=${PAGE}&sortBy=title`)
+    const data = await call(`/products?status=${status}&page=${page}&pageSize=${PAGE}&sortBy=title${search ? `&search=${encodeURIComponent(search)}` : ''}`)
     items.push(...(data?.items ?? []))
     if (!data?.items?.length || items.length >= (data.totalCount ?? 0)) break
   }

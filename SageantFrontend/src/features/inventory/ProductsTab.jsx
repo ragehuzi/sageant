@@ -1,6 +1,6 @@
-import { useDeferredValue, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Notice } from '@/shared/components/form/FormParts.jsx'
-import { ListColumns, ListSearch, ListState, matches, MoreMenu, openRow, takeFlash } from '@/shared/components/ui/UiParts.jsx'
+import { ListColumns, ListSearch, ListState, MoreMenu, openRow, takeFlash } from '@/shared/components/ui/UiParts.jsx'
 import { Link, navigate } from '@/shared/lib/nav.jsx'
 import { useSession } from '@/shared/lib/session.js'
 import { can } from '@/shared/lib/access.js'
@@ -26,14 +26,18 @@ export default function ProductsTab() {
   const [rowError, setRowError] = useState({})
   const canDelete = can(session, 'inventory', 'delete')
 
-  const { data: products, error, isLoading, refetch } = useQuery(productsKey(status), () => listAllProducts(status))
+  // The box updates on every key; the API is asked (GET /products?search=) a moment after typing stops.
+  const [term, setTerm] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => setTerm(query.trim()), 300)
+    return () => clearTimeout(t)
+  }, [query])
+
+  const { data: products, error, isLoading, refetch } = useQuery(productsKey(status, term), () => listAllProducts(status, term))
   const cats = useQuery(CATEGORIES_KEY, listCategories)
   const paths = new Map(categoryPaths(cats.data).map((c) => [c.categoryId, c.path]))
 
-  const search = useDeferredValue(query)
-  const filtered = (products ?? []).filter((p) =>
-    matches(search, p.title, paths.get(p.categoryId), ...(p.variants ?? []).map((v) => v.sku)),
-  )
+  const filtered = products ?? []
   const visible = filtered.slice(0, shownCount)
 
   async function remove(p) {
@@ -50,10 +54,12 @@ export default function ProductsTab() {
   return (
     <div className="inv-tab">
       <div className="ui-list-head">
-        <StatusFilter value={status} onChange={(s) => { setStatus(s); setShownCount(PAGE) }} onPrefetch={prefetchStatus} />
+        <div className="inv-toolbar-start">
+          <ListSearch value={query} onChange={(v) => { setQuery(v); setShownCount(PAGE) }} label="Search by product name or SKU" />
+        </div>
         <div className="inv-toolbar-end">
           <p className="ui-list-count">{products ? `${filtered.length} ${filtered.length === 1 ? 'product' : 'products'}` : ''}</p>
-          {products?.length > 0 && <ListSearch value={query} onChange={(v) => { setQuery(v); setShownCount(PAGE) }} label="Search products or SKUs" />}
+          <StatusFilter value={status} onChange={(s) => { setStatus(s); setShownCount(PAGE) }} onPrefetch={prefetchStatus} />
         </div>
       </div>
 
@@ -65,8 +71,8 @@ export default function ProductsTab() {
         onRetry={() => refetch().catch(() => {})}
         skeleton={<InvRowsSkeleton cols={COLS} />}
         empty={products && !filtered.length}
-        emptyTitle={query ? 'No product matches that' : status === 'ACTIVE' ? 'No products yet' : `No ${status.toLowerCase()} products`}
-        emptyText={query ? 'Try another name or SKU.' : status === 'ACTIVE' ? 'Add your first product with “Create product”.' : 'Products you set to this status show up here.'}
+        emptyTitle={term ? 'No product matches that' : status === 'ACTIVE' ? 'No products yet' : `No ${status.toLowerCase()} products`}
+        emptyText={term ? 'Try another name or SKU.' : status === 'ACTIVE' ? 'Add your first product with “Create product”.' : 'Products you set to this status show up here.'}
       >
         <div className="ui-ltable" style={{ '--ui-cols': COLS }}>
           <ListColumns columns={['Product', 'Category', 'Price', 'Stock', 'Status', '']} />

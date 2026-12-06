@@ -32,7 +32,10 @@ function commitVariant(productId, saved) {
 // Variants page. `productId` fixes the product; without it, the person chooses one (create only).
 // Images need a saved variant, so after creating, the form switches to edit mode with the images
 // section open (`onCreated`).
-export default function VariantForm({ productId: fixedProductId, variantId, onCreated, onSaved, onClose, onDeleted, notice = '', dialog = false }) {
+// `draft` is for a product that is not saved yet: nothing is sent, the variant (with its images, held
+// in the browser) goes to `onDraftSave(variant)`. `initial` re-opens a draft; `takenSkus` are the SKUs
+// of the other drafts.
+export default function VariantForm({ productId: fixedProductId, variantId, onCreated, onSaved, onClose, onDeleted, notice = '', dialog = false, draft = false, initial = null, takenSkus = [], onDraftSave }) {
   const session = useSession()
   const editing = variantId != null
   const [chosenProduct, setChosenProduct] = useState('')
@@ -44,7 +47,7 @@ export default function VariantForm({ productId: fixedProductId, variantId, onCr
   const variant = editing ? product?.variants.find((v) => v.variantId === variantId) ?? null : null
 
   // Products to pick from (create on the Variants page): Active and Draft ones.
-  const askProducts = fixedProductId == null && !editing
+  const askProducts = fixedProductId == null && !editing && !draft
   const activeQ = useQuery(askProducts ? productsKey('ACTIVE') : null, () => listAllProducts('ACTIVE'))
   const draftQ = useQuery(askProducts ? productsKey('DRAFT') : null, () => listAllProducts('DRAFT'))
   const productOptions = useMemo(
@@ -55,8 +58,9 @@ export default function VariantForm({ productId: fixedProductId, variantId, onCr
     [activeQ.data, draftQ.data],
   )
 
-  const [form, setForm] = useState({ sku: '', title: '', price: '' })
-  const [rows, setRows] = useState([])
+  const [form, setForm] = useState({ sku: initial?.sku ?? '', title: initial?.title ?? '', price: initial?.price ?? '' })
+  const [rows, setRows] = useState(() => (initial ? toRows(initial.attributes) : []))
+  const [draftImages, setDraftImages] = useState(initial?.images ?? [])
   const [touched, setTouched] = useState(false) // attributes edited by the person
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -82,7 +86,7 @@ export default function VariantForm({ productId: fixedProductId, variantId, onCr
   }
 
   function problem() {
-    if (!productId) return 'Choose the product this variant belongs to.'
+    if (!draft && !productId) return 'Choose the product this variant belongs to.'
     if (!form.sku.trim()) return 'Enter the SKU.'
     if (form.title.length > MAX_TITLE) return `The title can be up to ${MAX_TITLE} characters.`
     const price = form.price.trim()
@@ -100,6 +104,15 @@ export default function VariantForm({ productId: fixedProductId, variantId, onCr
     setError('')
     setInfo('')
     try {
+      if (draft) {
+        const sku = form.sku.trim()
+        if (takenSkus.some((s) => s.toLowerCase() === sku.toLowerCase())) {
+          setSaving(false)
+          return setError('Another variant of this product already uses that SKU.')
+        }
+        onDraftSave?.({ key: initial?.key ?? `d${Date.now()}`, sku, title: form.title.trim(), price: form.price.trim(), attributes, images: draftImages })
+        return
+      }
       if (!editing) {
         const saved = await createVariant(productId, {
           sku: form.sku.trim(),
@@ -248,7 +261,13 @@ export default function VariantForm({ productId: fixedProductId, variantId, onCr
           />
         </>
       )}
-      {!editing && <p className="ui-muted inv-after-note">Save the variant first, then add up to 5 images.</p>}
+      {draft && (
+        <>
+          <h3 className="ui-fsec">Images</h3>
+          <ImageManager local images={draftImages} onChange={setDraftImages} />
+        </>
+      )}
+      {!editing && !draft && <p className="ui-muted inv-after-note">Save the variant first, then add up to 5 images.</p>}
 
       <Notice kind="error">{error}</Notice>
       <div className="ui-row-actions inv-actions">
@@ -261,7 +280,7 @@ export default function VariantForm({ productId: fixedProductId, variantId, onCr
           {dialog && editing ? 'Close' : 'Cancel'}
         </button>
         <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? <Busy>Saving</Busy> : editing ? 'Save changes' : 'Create variant'}
+          {saving ? <Busy>Saving</Busy> : draft ? (initial ? 'Update variant' : 'Add variant') : editing ? 'Save changes' : 'Create variant'}
         </button>
       </div>
     </form>
