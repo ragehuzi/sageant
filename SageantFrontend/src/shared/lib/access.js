@@ -24,6 +24,9 @@ export const MENU = [
   { key: 'dashboard', to: '/dashboard', label: 'Dashboard', icon: 'dashboard', everyone: true },
   { key: 'orders', label: 'Orders', icon: 'orders', actions: ALL, soon: true },
   { key: 'inventory', to: '/inventory/products', label: 'Inventory', icon: 'inventory', actions: ALL },
+  // The Shopify connection holds the store's secret, and the API lets only the organisation owner reach it,
+  // so this menu is for owners only (`ownerOnly`): no role permissions, not on the Access page.
+  { key: 'shopify', to: '/shopify', label: 'Shopify', icon: 'store', actions: ['read', 'create', 'update'], ownerOnly: true },
   { key: 'customers', label: 'Customers', icon: 'customers', actions: ALL, soon: true },
   { key: 'messages', label: 'Messages', icon: 'messages', actions: ALL, soon: true },
   { key: 'agent_runs', label: 'Agent runs', icon: 'agents', actions: ['read'], soon: true },
@@ -41,7 +44,7 @@ export const TEAM_MENU = SETTINGS_MENU.filter((m) => m.team)
 
 // Every menu that has permissions, in the order the Access page shows them.
 export const ACCESS_MENUS = [
-  ...MENU.filter((m) => !m.everyone).map((m) => ({ ...m, group: 'Main menu' })),
+  ...MENU.filter((m) => !m.everyone && !m.ownerOnly).map((m) => ({ ...m, group: 'Main menu' })),
   ...SETTINGS_MENU.map((m) => ({ ...m, group: 'Settings' })),
 ]
 
@@ -60,6 +63,7 @@ export function isOwner(session) {
 export function can(session, key, action = 'read') {
   if (!session) return false
   if (!key || key === 'dashboard' || isOwner(session)) return true
+  if ([...MENU, ...SETTINGS_MENU].find((m) => m.key === key)?.ownerOnly) return false
   return Array.isArray(session.permissions) && session.permissions.includes(code(key, action))
 }
 

@@ -1176,12 +1176,12 @@ Removes the item and recalculates the order totals. The last item of an order ca
 
 ## Shopify integration
 
-One Shopify connection per organisation (`org_id` is unique), so there is no id in the route. Org token only. `clientId` and `clientSecret` are write-only: no endpoint returns them. The secret is stored as plain text for now (no encryption yet).
+One Shopify connection per organisation (`org_id` is unique), so there is no id in the route. Org token only. Only GET returns `clientId` and `clientSecret` (so the caller can fetch orders from Shopify); POST and PATCH do not. The secret is stored as plain text for now (no encryption yet).
 
 <a id="shop-get"></a>
 ### 52. GET /shopify-integration
 
-**Response `200`:** `{ "integrationId": 1, "shopDomain": "my-store.myshopify.com", "apiVersion": "2026-10", "status": "ACTIVE" }`
+**Response `200`:** `{ "integrationId": 1, "shopDomain": "my-store.myshopify.com", "apiVersion": "2026-10", "clientId": "...", "clientSecret": "...", "status": "ACTIVE" }`
 
 **Errors:** `404` no integration yet
 
@@ -1198,7 +1198,7 @@ One Shopify connection per organisation (`org_id` is unique), so there is no id 
 | apiVersion | optional, max 10, default `2026-10` |
 | status | optional, `ACTIVE` (default), `DISABLED` or `ERROR` |
 
-**Response `201`:** same as GET
+**Response `201`:** same as GET but without `clientId` and `clientSecret`
 
 **Errors:** `400`, `409` the org already has one (use PATCH), or the shop domain is used by another org
 
@@ -1209,6 +1209,6 @@ One Shopify connection per organisation (`org_id` is unique), so there is no id 
 
 Send only the fields to change: `shopDomain`, `apiVersion`, `clientId`, `clientSecret`, `status`. Same rules as POST; none can be empty.
 
-**Response `200`:** same as GET
+**Response `200`:** same as GET but without `clientId` and `clientSecret`
 
 **Errors:** `400` (bad input, nothing to update), `404` no integration yet, `409` shop domain used by another org

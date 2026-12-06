@@ -22,7 +22,8 @@ const Dashboard = lazyPage(() => import('@/features/dashboard/Dashboard.jsx'))
 const ManageOrganisation = lazyPage(() => import('@/features/organisation/ManageOrganisation.jsx'))
 const TeamPage = lazyPage(() => import('@/features/team/TeamPage.jsx'))
 const InventoryPage = lazyPage(() => import('@/features/inventory/InventoryPage.jsx'))
-const SIGNED_IN_PAGES = [Dashboard, ManageOrganisation, TeamPage, InventoryPage]
+const ShopifyPage = lazyPage(() => import('@/features/shopify/ShopifyPage.jsx'))
+const SIGNED_IN_PAGES = [Dashboard, ManageOrganisation, TeamPage, InventoryPage, ShopifyPage]
 
 // The route table: address -> page. Anything else shows the landing page.
 const routes = {
@@ -37,6 +38,7 @@ const routes = {
   '/team/roles': TeamPage,
   '/team/roles/new': TeamPage,
   '/team/roles/edit': TeamPage,
+  '/shopify': ShopifyPage,
   '/inventory': InventoryPage,
   '/inventory/products': InventoryPage,
   '/inventory/products/new': InventoryPage,

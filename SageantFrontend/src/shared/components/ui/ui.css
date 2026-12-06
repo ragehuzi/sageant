@@ -674,3 +674,48 @@
     font-size: 1rem;
   }
 }
+
+/* ---------- Segmented control: one choice at a time (status switches) ---------- */
+.ui-seg {
+  display: inline-flex;
+  padding: 0.1875rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--mint-soft) 55%, var(--white));
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.ui-seg button {
+  min-height: 2.125rem;
+  padding: 0 0.875rem;
+  border: 0;
+  border-radius: 0.5625rem;
+  background: none;
+  color: var(--slate);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease), color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+
+.ui-seg button:hover:not(.is-on) {
+  color: var(--teal);
+}
+
+.ui-seg button.is-on {
+  background: var(--white);
+  color: var(--teal);
+  box-shadow: 0 1px 2px rgb(22 64 59 / 0.18), 0 0 0 1px var(--line);
+}
+
+.ui-seg button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+
+@media (max-width: 900px) {
+  .ui-seg button {
+    min-height: 2.75rem;
+  }
+}

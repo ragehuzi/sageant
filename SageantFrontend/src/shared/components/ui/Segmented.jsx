@@ -17,14 +17,14 @@ export default function Segmented({ label, value, options, onChange, onPrefetch 
   }
 
   return (
-    <div ref={wrap} className="inv-seg" role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
-      {options.map((o) => (
+    <div ref={wrap} className="ui-seg" role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
+      {options.map((o, i) => (
         <button
           key={o.value}
           type="button"
           role="radio"
           aria-checked={value === o.value}
-          tabIndex={value === o.value ? 0 : -1}
+          tabIndex={value === o.value || (i === 0 && !options.some((x) => x.value === value)) ? 0 : -1}
           className={value === o.value ? 'is-on' : ''}
           onClick={() => onChange(o.value)}
           onPointerEnter={() => onPrefetch?.(o.value)}

@@ -35,7 +35,16 @@ namespace SageantWebApi.Controllers
             if (integration is null)
                 return NotFound(new { message = "No Shopify integration for this organisation." });
 
-            return Ok(ToResponse(integration));
+            // only GET sends the client id and secret back, so the caller can fetch orders
+            return Ok(new
+            {
+                integrationId = integration.ShopifyIntegrationId,
+                integration.ShopDomain,
+                integration.ApiVersion,
+                integration.ClientId,
+                clientSecret = integration.ClientSecretEncrypted,
+                integration.Status
+            });
         }
 
         // POST api/sageant/shopify-integration
@@ -139,7 +148,7 @@ namespace SageantWebApi.Controllers
             return Ok(ToResponse(integration));
         }
 
-        // client id and secret are never sent back
+        // POST and PATCH do not send the client id and secret back
         private static object ToResponse(ShopifyIntegration s) => new
         {
             integrationId = s.ShopifyIntegrationId,

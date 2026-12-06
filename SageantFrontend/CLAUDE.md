@@ -134,6 +134,7 @@ src/
 │   ├── organisation/    ManageOrganisation (banner, tabs: profile, region, security), LogoMenu, api.js (update)
 │   ├── team/            TeamPage (/team/users, /team/roles), UsersTab, UserEditor, RolesTab, RoleEditor (role name + access matrix), parts.jsx, api.js
 │   ├── inventory/       InventoryPage (/inventory/products|variants|categories, each with /new and /edit), ProductsTab, VariantsTab, CategoriesTab (+ sub-window), ProductEditor (details, dynamic specifications, images, variants), VariantForm (page + sub-window), ImageManager (max 5, primary), PairsEditor (dynamic JSONB rows), store.js (keeps list + record caches in step), api.js
+│   ├── shopify/         ShopifyPage (/shopify: connect intro, connect/edit form, read-only overview), api.js (GET/POST/PATCH /shopify-integration), domain.js (store address helpers). Owner-only menu (`ownerOnly` in access.js)
 │   └── orders/, customers/ ...   (later, same shape)
 └── shared/
     ├── components/      ui/ (UiParts: list rows, ⋮ menu, search, skeletons, flash; Dialog sub-window; ui.css), Header, Footer, Icon, OrgAvatar, Leaves, ImageCropper (square logo crop), app-shell/ (sidebar + top bar with notifications and org menu), form/ (FormParts, SearchSelect: dropdown with search)

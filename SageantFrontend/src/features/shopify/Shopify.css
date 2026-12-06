@@ -1,0 +1,291 @@
+/* Shopify connection page. Class names start with shop- (all CSS is global). */
+
+.shop-page {
+  max-width: 56rem;
+}
+
+/* Store tile: the same look as the category folder tile, so record headers match */
+.shop-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 0.75rem;
+  background: var(--mint-soft);
+  color: var(--jade-strong);
+}
+
+.shop-tile .icon {
+  width: 2rem;
+  height: 2rem;
+}
+
+/* ---------- Status chip (icon + word, never colour alone) ---------- */
+.shop-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.1875rem 0.625rem 0.1875rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.shop-status .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  stroke-width: 2.25;
+}
+
+.shop-status--active {
+  background: color-mix(in srgb, var(--mint) 14%, var(--white));
+  color: var(--mint-ink);
+}
+
+.shop-status--disabled,
+.shop-status--none {
+  background: color-mix(in srgb, var(--slate) 12%, var(--white));
+  color: var(--slate);
+}
+
+.shop-status--error {
+  background: color-mix(in srgb, var(--rose) 12%, var(--white));
+  color: var(--rose-ink);
+}
+
+/* ---------- Not connected yet ---------- */
+.shop-intro {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 1.25rem;
+  padding: 1.5rem 0.25rem;
+  border-block: 1px solid var(--line);
+}
+
+.shop-intro-body h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--teal);
+}
+
+.shop-intro-body p {
+  margin: 0 0 0.875rem;
+  max-width: 60ch;
+  color: var(--slate);
+}
+
+.shop-needs {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0 0 1.125rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: need;
+}
+
+.shop-needs li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.625rem;
+  counter-increment: need;
+  font-size: 0.9375rem;
+  color: var(--slate);
+}
+
+.shop-needs li::before {
+  content: counter(need);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 50%;
+  background: var(--mint-soft);
+  color: var(--teal);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.shop-needs b {
+  color: var(--teal);
+}
+
+/* ---------- Form view ---------- */
+.shop-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.shop-form,
+.shop-overview {
+  animation: shop-reveal 0.2s var(--ease) backwards;
+}
+
+.shop-record {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.shop-record-side {
+  min-width: 0;
+}
+
+.shop-record .ui-record-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.875rem;
+  margin: 0.375rem 0 0;
+}
+
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1rem;
+}
+
+.shop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+/* ---------- Connected: read-only details ---------- */
+.shop-dl {
+  display: grid;
+  margin: 0;
+}
+
+.shop-dl > div {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.25rem;
+}
+
+.shop-dl > div + div {
+  border-top: 1px solid var(--line);
+}
+
+.shop-dl dt {
+  font-size: 0.875rem;
+  font-weight: 650;
+  color: var(--slate);
+}
+
+.shop-dl dd {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--teal);
+  font-weight: 600;
+}
+
+.shop-dl a {
+  color: var(--jade-strong);
+  text-underline-offset: 0.2em;
+}
+
+.shop-mono {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.shop-secret {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--slate);
+  font-weight: 600;
+}
+
+.shop-secret .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+@keyframes shop-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shop-form,
+  .shop-overview {
+    animation: none;
+  }
+}
+
+/* ---------- Phones and tablets ---------- */
+@media (max-width: 900px) {
+  .shop-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shop-intro {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .shop-intro > .shop-status {
+    grid-column: 2;
+    justify-self: start;
+    grid-row: 1;
+  }
+
+  .shop-intro-body {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 600px) {
+  .shop-record {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .shop-tile {
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+
+  .shop-dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.125rem;
+    padding: 0.5rem 0.25rem;
+  }
+
+  .shop-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .shop-actions .btn {
+    width: 100%;
+  }
+
+  .shop-intro-body .btn {
+    width: 100%;
+  }
+}

@@ -1,4 +1,4 @@
-import Segmented from './Segmented.jsx'
+import Segmented from '@/shared/components/ui/Segmented.jsx'
 import { STATUS_LABEL, STATUSES } from './api.js'
 
 const OPTIONS = STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))
