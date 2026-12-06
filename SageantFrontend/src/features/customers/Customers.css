@@ -113,6 +113,10 @@
   min-width: 0;
 }
 
+.cus-actions-start {
+  margin-right: auto;
+}
+
 .cus-actions {
   display: flex;
   flex-wrap: wrap;

@@ -131,7 +131,7 @@ export default function OrderEditor({ orderId }) {
 
   // ----- customers -----
   const customerOptions = useMemo(() => {
-    const list = (customers ?? []).map((c) => ({ value: String(c.customerId), label: c.fullName || c.email || c.phoneE164 || `Customer ${c.customerId}`, hint: [c.email, c.phoneE164].filter(Boolean).join(' · ') }))
+    const list = (customers ?? []).map((c) => ({ value: String(c.customerId), label: c.fullName || c.email || c.phone || `Customer ${c.customerId}`, hint: [c.email, c.phone].filter(Boolean).join(' · ') }))
     const known = order?.customer && !list.some((o) => o.value === String(order.customerId))
     return [{ value: '', label: 'Guest (no customer)' }, ...(known ? [{ value: String(order.customerId), label: order.customer.fullName || order.customer.email || `Customer ${order.customerId}` }] : []), ...list]
   }, [customers, order])
@@ -444,7 +444,7 @@ export default function OrderEditor({ orderId }) {
               <Field
                 label="Customer"
                 optional
-                hint={customers === null ? 'The customers service isn’t on your server yet, so orders are guest orders for now.' : 'Leave empty for a guest order.'}
+                hint={customers === null ? 'Customers can’t be loaded right now, so this is a guest order.' : 'Leave empty for a guest order.'}
               >
                 {(id) => (
                   <SearchSelect

@@ -63,7 +63,7 @@ export const addItem = (orderId, body) => call(`/orders/${orderId}/items`, { met
 export const updateItem = (itemId, body) => call(`/order-items/${itemId}`, { method: 'PATCH', body })
 export const deleteItem = (itemId) => call(`/order-items/${itemId}`, { method: 'DELETE' })
 
-// Customers to pick from. null = the server has no customers service yet (the order is then a guest order).
+// Customers to pick from. null = the customers service is unavailable (the order is then a guest order).
 export async function listCustomerOptions() {
   const out = []
   try {

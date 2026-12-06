@@ -1,6 +1,6 @@
 # Sageant API
 
-Last updated: 7 Dec 2026. 55 endpoints. This file lists what the code does today (read from `Controllers/`).
+Last updated: 7 Dec 2026. 60 endpoints. This file lists what the code does today (read from `Controllers/`).
 
 - **Local:** `https://localhost:7232` or `http://localhost:5131` (Swagger UI: `/sageant`, Development only)
 - **Azure:** `https://sageant-api-gfeyeddhhsbcdvcr.eastasia-01.azurewebsites.net`
@@ -143,6 +143,17 @@ Code: [Controllers/InventoryController.cs](Controllers/InventoryController.cs)
 | # | Method | Route | Auth | What it does |
 |---|---|---|---|---|
 | 55 | PATCH | [/variants/{variantId}/stock](#inv-patch) | org | Set stock of a variant (creates the row if missing) |
+
+### Customers
+Code: [Controllers/CustomersController.cs](Controllers/CustomersController.cs)
+
+| # | Method | Route | Auth | What it does |
+|---|---|---|---|---|
+| 56 | GET | [/customers](#cus-list) | org/user | List customers (search, paging) |
+| 57 | GET | [/customers/{id}](#cus-get) | org/user | Get one customer |
+| 58 | POST | [/customers](#cus-create) | org/user | Create a customer |
+| 59 | PATCH | [/customers/{id}](#cus-patch) | org/user | Update a customer (only fields sent) |
+| 60 | DELETE | [/customers/{id}](#cus-delete) | org/user | Delete a customer with no orders |
 
 ---
 
@@ -1238,3 +1249,58 @@ Send only the fields to change. If the variant has no stock row yet, one is crea
 **Response `200`:** `{ "variantId": 7, "onHand": 50, "reserved": 0, "available": 50, "costPrice": 3600.00, "updatedAt": "..." }`
 
 **Errors:** `400` (bad input, nothing to update), `404` variant not found
+
+---
+
+## Customers
+
+Customers of the org (from the token). Any valid token works for now; permissions come later. A customer is shown as:
+`{ "customerId", "fullName", "email", "phone", "defaultAddress" (JSON object or null), "notes", "orderCount", "createdAt", "updatedAt" }`
+
+<a id="cus-list"></a>
+### 56. GET /customers
+
+| Query | Meaning |
+|---|---|
+| search | matches name, email or phone, ignoring case |
+| page, pageSize | default 1 and 20, pageSize 1 to 50 |
+
+Newest first. **Response `200`:** `{ "page", "pageSize", "totalCount", "items": [ customer, ... ] }`
+
+---
+
+<a id="cus-get"></a>
+### 57. GET /customers/{id}
+
+**Response `200`:** one customer. **Errors:** `404`
+
+---
+
+<a id="cus-create"></a>
+### 58. POST /customers
+
+| Field | Rule |
+|---|---|
+| fullName | optional, max 150 |
+| email | optional, valid email, max 150, unique per org ignoring case |
+| phone | optional, like `+923001234567`, unique per org |
+| defaultAddress | optional, JSON object |
+| notes | optional text |
+
+Empty text is saved as nothing. **Response `201`:** the customer. **Errors:** `400`, `409` email or phone already used in the org
+
+---
+
+<a id="cus-patch"></a>
+### 59. PATCH /customers/{id}
+
+Send only the fields to change (same rules as POST). To clear a field send its flag as `true`: `removeFullName`, `removeEmail`, `removePhone`, `removeDefaultAddress`, `removeNotes`. A value and its flag together give `400`.
+
+**Response `200`:** the customer. **Errors:** `400` (bad input, nothing to update), `404`, `409` email or phone already used
+
+---
+
+<a id="cus-delete"></a>
+### 60. DELETE /customers/{id}
+
+**Response `204`**. **Errors:** `404`, `409` the customer has orders

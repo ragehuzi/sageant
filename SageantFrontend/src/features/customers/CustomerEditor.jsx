@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Busy from '@/shared/components/Busy.jsx'
 import AddressFields from '@/shared/components/form/AddressFields.jsx'
 import { Field, Notice } from '@/shared/components/form/FormParts.jsx'
-import { FormSkeleton } from '@/shared/components/ui/UiParts.jsx'
+import { ConfirmButton, FormSkeleton } from '@/shared/components/ui/UiParts.jsx'
 import { setFlash } from '@/shared/components/ui/uiHelpers.js'
 import { addressToForm, formToAddress, sameAddress } from '@/shared/lib/address.js'
 import { can } from '@/shared/lib/access.js'
@@ -10,7 +10,7 @@ import { getQueryData, invalidate, setQueryData, useQuery } from '@/shared/lib/c
 import { isValidEmail } from '@/shared/lib/validate.js'
 import { Link, navigate } from '@/shared/lib/nav.jsx'
 import { useSession } from '@/shared/lib/session.js'
-import { createCustomer, CUSTOMERS_KEY, customerKey, getCustomer, listCustomers, updateCustomer } from './api.js'
+import { createCustomer, CUSTOMERS_KEY, customerKey, deleteCustomer, getCustomer, listCustomers, updateCustomer } from './api.js'
 import { Initials } from './parts.jsx'
 
 const LIST = '/customers'
@@ -27,6 +27,7 @@ export default function CustomerEditor({ customerId }) {
   const session = useSession()
   const editing = customerId != null
   const editable = can(session, 'customers', editing ? 'update' : 'create')
+  const canDelete = editing && can(session, 'customers', 'delete')
 
   // The list row seeds the form at once; the single record (when the server has it) refreshes it.
   const list = useQuery(CUSTOMERS_KEY, listCustomers)
@@ -44,7 +45,7 @@ export default function CustomerEditor({ customerId }) {
   useEffect(() => {
     if (!customer || filled.current) return
     filled.current = true
-    setForm({ fullName: customer.fullName ?? '', email: customer.email ?? '', phone: customer.phoneE164 ?? '', notes: customer.notes ?? '' })
+    setForm({ fullName: customer.fullName ?? '', email: customer.email ?? '', phone: customer.phone ?? '', notes: customer.notes ?? '' })
     setAddress(addressToForm(customer.defaultAddress))
   }, [customer])
 
@@ -76,7 +77,7 @@ export default function CustomerEditor({ customerId }) {
         saved = await createCustomer({
           ...(name ? { fullName: name } : {}),
           ...(email ? { email } : {}),
-          ...(phone ? { phoneE164: phone } : {}),
+          ...(phone ? { phone } : {}),
           ...(addr ? { defaultAddress: addr } : {}),
           ...(notes ? { notes } : {}),
         })
@@ -89,7 +90,7 @@ export default function CustomerEditor({ customerId }) {
         }
         diff(name, customer.fullName, 'fullName', 'removeFullName')
         diff(email, customer.email, 'email', 'removeEmail')
-        diff(phone, customer.phoneE164, 'phoneE164', 'removePhoneE164')
+        diff(phone, customer.phone, 'phone', 'removePhone')
         diff(notes, customer.notes, 'notes', 'removeNotes')
         if (!sameAddress(addr, customer.defaultAddress ?? null)) {
           if (addr) body.defaultAddress = addr // replaces the whole object
@@ -105,6 +106,20 @@ export default function CustomerEditor({ customerId }) {
     } catch (err) {
       setError(err.message)
       setSaving(false)
+    }
+  }
+
+  async function onDelete() {
+    setError('')
+    try {
+      await deleteCustomer(customer.customerId)
+      setQueryData(CUSTOMERS_KEY, (l) => (l ?? []).filter((c) => c.customerId !== customer.customerId))
+      setQueryData(customerKey(customer.customerId), undefined)
+      invalidate(CUSTOMERS_KEY)
+      setFlash('Customer deleted.')
+      navigate(LIST)
+    } catch (err) {
+      setError(err.message)
     }
   }
 
@@ -135,7 +150,7 @@ export default function CustomerEditor({ customerId }) {
             <div className="cus-record-side">
               <h2 className="ui-record-name">{displayName}</h2>
               <p className="ui-record-sub">
-                {editing ? (customer.createdAt ? `Customer since ${new Date(customer.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Customer') : 'Add a name, an email or a phone number.'}
+                {editing ? (customer.createdAt ? `${customer.orderCount ?? 0} ${customer.orderCount === 1 ? 'order' : 'orders'} · Customer since ${new Date(customer.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Customer') : 'Add a name, an email or a phone number.'}
               </p>
             </div>
           </div>
@@ -166,6 +181,15 @@ export default function CustomerEditor({ customerId }) {
 
         <Notice kind="error">{error}</Notice>
         <div className="ui-row-actions cus-actions">
+          {canDelete && (
+            <span className="cus-actions-start">
+              {customer.orderCount > 0 ? (
+                <span className="ui-muted">Has {customer.orderCount} {customer.orderCount === 1 ? 'order' : 'orders'}, so it can’t be deleted.</span>
+              ) : (
+                <ConfirmButton label="Delete customer" question="Delete this customer?" onConfirm={onDelete} />
+              )}
+            </span>
+          )}
           <Link to={LIST} className="btn btn-quiet">
             Cancel
           </Link>

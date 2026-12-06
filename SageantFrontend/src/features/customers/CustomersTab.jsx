@@ -4,10 +4,10 @@ import { ListColumns, ListSearch, ListState, MoreMenu, Sk } from '@/shared/compo
 import { matches, openRow, takeFlash } from '@/shared/components/ui/uiHelpers.js'
 import { addressLine } from '@/shared/lib/address.js'
 import { can } from '@/shared/lib/access.js'
-import { useQuery } from '@/shared/lib/cache.js'
+import { invalidate, setQueryData, useQuery } from '@/shared/lib/cache.js'
 import { Link, navigate } from '@/shared/lib/nav.jsx'
 import { useSession } from '@/shared/lib/session.js'
-import { CUSTOMERS_KEY, listCustomers } from './api.js'
+import { CUSTOMERS_KEY, customerKey, deleteCustomer, listCustomers } from './api.js'
 import { Initials } from './parts.jsx'
 
 const COLS = '2.75rem minmax(10rem, 1.3fr) minmax(0, 1.3fr) minmax(8rem, 0.9fr) minmax(0, 1.2fr) 2.5rem'
@@ -17,6 +17,8 @@ const PAGE = 30
 export default function CustomersTab() {
   const session = useSession()
   const canUpdate = can(session, 'customers', 'update')
+  const canDelete = can(session, 'customers', 'delete')
+  const [rowError, setRowError] = useState({})
   const { data: customers, error, isLoading, refetch } = useQuery(CUSTOMERS_KEY, listCustomers)
   const [flash] = useState(() => takeFlash())
   const [query, setQuery] = useState('')
@@ -24,10 +26,22 @@ export default function CustomersTab() {
 
   const search = useDeferredValue(query)
   const filtered = useMemo(
-    () => (customers ?? []).filter((c) => matches(search, c.fullName, c.email, c.phoneE164, addressLine(c.defaultAddress))),
+    () => (customers ?? []).filter((c) => matches(search, c.fullName, c.email, c.phone, addressLine(c.defaultAddress))),
     [customers, search],
   )
   const visible = filtered.slice(0, shown)
+
+  async function remove(c) {
+    setRowError((e) => ({ ...e, [c.customerId]: '' }))
+    try {
+      await deleteCustomer(c.customerId)
+      setQueryData(CUSTOMERS_KEY, (l) => (l ?? []).filter((x) => x.customerId !== c.customerId))
+      setQueryData(customerKey(c.customerId), undefined)
+      invalidate(CUSTOMERS_KEY)
+    } catch (err) {
+      setRowError((e) => ({ ...e, [c.customerId]: err.message }))
+    }
+  }
 
   return (
     <div className="cus-tab">
@@ -70,7 +84,7 @@ export default function CustomersTab() {
             {visible.map((c) => {
               const to = `/customers/edit?id=${c.customerId}`
               const where = [c.defaultAddress?.city, c.defaultAddress?.country].filter(Boolean).join(', ')
-              const name = c.fullName || c.email || c.phoneE164 || `Customer ${c.customerId}`
+              const name = c.fullName || c.email || c.phone || `Customer ${c.customerId}`
               return (
                 <li key={c.customerId} className="ui-lrow cus-lrow" onClick={openRow(to)}>
                   <Initials name={name} />
@@ -83,14 +97,18 @@ export default function CustomersTab() {
                     {c.email ? <a className="cus-plain" href={`mailto:${c.email}`}>{c.email}</a> : <span className="cus-none">No email</span>}
                   </span>
                   <span className="ui-lrow-text">
-                    {c.phoneE164 ? <a className="cus-plain" href={`tel:${c.phoneE164}`}>{c.phoneE164}</a> : <span className="cus-none">No phone</span>}
+                    {c.phone ? <a className="cus-plain" href={`tel:${c.phone}`}>{c.phone}</a> : <span className="cus-none">No phone</span>}
                   </span>
                   <span className="ui-lrow-text cus-ellipsis" title={addressLine(c.defaultAddress)}>
                     {where || <span className="cus-none">No address</span>}
                   </span>
                   <div className="ui-lrow-actions">
-                    <MoreMenu label={`Actions for ${name}`} items={[{ label: canUpdate ? 'Edit' : 'Open', icon: 'edit', onSelect: () => navigate(to) }]} />
+                    <MoreMenu label={`Actions for ${name}`} items={[
+                      { label: canUpdate ? 'Edit' : 'Open', icon: 'edit', onSelect: () => navigate(to) },
+                      canDelete && !c.orderCount && { label: 'Delete', icon: 'trash', danger: true, confirm: `Delete ${name}?`, onSelect: () => remove(c) },
+                    ].filter(Boolean)} />
                   </div>
+                  {rowError[c.customerId] && <Notice kind="error">{rowError[c.customerId]}</Notice>}
                 </li>
               )
             })}

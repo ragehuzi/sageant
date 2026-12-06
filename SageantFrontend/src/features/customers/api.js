@@ -1,15 +1,15 @@
 import { request } from '@/shared/lib/http.js'
 import { authHeader, clearSession } from '@/shared/lib/session.js'
 
-// Customers (DB table `customers`). The API does not have these endpoints yet (nothing in API.md), so this
-// file follows the same conventions as the other lists and the table's columns:
-//   GET    /customers?search=&page=&pageSize=   -> { page, pageSize, totalCount, items: [customer] }  (a plain array also works)
-//   GET    /customers/{id}                      -> customer          (optional: the list is used when missing)
-//   POST   /customers                           -> customer, body { fullName?, email?, phoneE164?, defaultAddress?, notes? }
+// Customers (API.md #56 to #60):
+//   GET    /customers?search=&page=&pageSize=   -> { page, pageSize, totalCount, items: [customer] }
+//   GET    /customers/{id}                      -> customer
+//   POST   /customers                           -> customer, body { fullName?, email?, phone?, defaultAddress?, notes? }
 //   PATCH  /customers/{id}                      -> customer, send only what changes; to clear a value send
-//                                                  removeFullName / removeEmail / removePhoneE164 / removeDefaultAddress / removeNotes = true
-// customer = { customerId, fullName, email, phoneE164, defaultAddress (object), notes, createdAt, updatedAt }
-// Errors: { message } as everywhere (409 when the email or phone already belongs to another customer).
+//                                                  removeFullName / removeEmail / removePhone / removeDefaultAddress / removeNotes = true
+//   DELETE /customers/{id}                      -> 204 (409 when the customer has orders)
+// customer = { customerId, fullName, email, phone, defaultAddress (object|null), notes, orderCount, createdAt, updatedAt }
+// Errors: { message }; 409 when the email or phone already belongs to another customer.
 const API = '/api/sageant/customers'
 
 export const CUSTOMERS_KEY = 'customers'
@@ -26,13 +26,6 @@ async function call(path = '', { method = 'GET', body } = {}) {
     if (err.status === 401) {
       clearSession()
       err.message = 'Your session ended. Please sign in again.'
-    }
-    // the address isn't known to the server: say so plainly instead of "Not found"
-    if (path === '' || path.startsWith('?')) {
-      if (method === 'GET' && (err.status === 404 || err.status === 405)) {
-        err.missing = true
-        err.message = 'Your server doesn’t have the customers service yet, so customers can’t be loaded or saved.'
-      }
     }
     throw err
   }
@@ -61,3 +54,4 @@ export async function getCustomer(id) {
 
 export const createCustomer = (fields) => call('', { method: 'POST', body: fields })
 export const updateCustomer = (id, fields) => call(`/${id}`, { method: 'PATCH', body: fields })
+export const deleteCustomer = (id) => call(`/${id}`, { method: 'DELETE' })
