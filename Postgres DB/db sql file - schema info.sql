@@ -343,3 +343,13 @@ CREATE TABLE notifications (
 );
 
 CREATE INDEX ix_notifications_org_time ON notifications (org_id, created_at DESC);
+
+-- images (logos, user photos, product images) are stored here, not in Blob Storage.
+-- logo_storage_key, profile_image_storage_key and product_images.storage_key hold file_id as text.
+-- no org_id on purpose: a logo is uploaded at signup, before the organisation exists.
+CREATE TABLE image_files (
+    file_id       UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+    content_type  VARCHAR(50)  NOT NULL,   -- image/png, image/jpeg or image/webp
+    data          BYTEA        NOT NULL,   -- the image (2 MB max, checked by the API)
+    created_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
+);

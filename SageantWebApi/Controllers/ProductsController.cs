@@ -1,8 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Text.Json;
-using Azure.Storage.Blobs;
-using Azure.Storage.Sas;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -18,14 +16,10 @@ namespace SageantWebApi.Controllers
     public class ProductsController : ControllerBase
     {
         private readonly AppDbContext _db;
-        private readonly IConfiguration _config;
-        private readonly ILogger<ProductsController> _logger;
 
-        public ProductsController(AppDbContext db, IConfiguration config, ILogger<ProductsController> logger)
+        public ProductsController(AppDbContext db)
         {
             _db = db;
-            _config = config;
-            _logger = logger;
         }
 
         // org id from the token; our tokens always have it
@@ -343,9 +337,8 @@ namespace SageantWebApi.Controllers
             await _db.SaveChangesAsync();
 
             // delete the files only after the save worked
-            var container = Container();
             foreach (var key in keys)
-                await DeleteBlob(container, key);
+                await FilesController.Delete(_db, key);
 
             await NotificationsController.Add(_db, OrgId, $"Product \"{product.Title}\" deleted");
 
@@ -364,44 +357,8 @@ namespace SageantWebApi.Controllers
             p.UpdatedAt
         };
 
-        private BlobContainerClient Container() =>
-            new(_config["ImageStorage:ConnectionString"], _config["ImageStorage:Container"]);
-
-        // makes a read-only image link that stops working after 24 hours
-        private string? ImageUrl(string? key)
-        {
-            if (string.IsNullOrEmpty(key))
-                return null;
-
-            try
-            {
-                var blob = Container().GetBlobClient(key);
-                if (!blob.CanGenerateSasUri)
-                    return null;
-                return blob.GenerateSasUri(BlobSasPermissions.Read, DateTimeOffset.UtcNow.AddHours(24)).ToString();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Image link failed for key {Key}", key);
-                return null;
-            }
-        }
-
-        // removes a file; a failure is only logged
-        private async Task DeleteBlob(BlobContainerClient container, string? key)
-        {
-            if (string.IsNullOrEmpty(key))
-                return;
-
-            try
-            {
-                await container.GetBlobClient(key).DeleteIfExistsAsync();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Image delete failed: {Key}", key);
-            }
-        }
+        // link to the image file; null if there is none
+        private static string? ImageUrl(string? key) => FilesController.LinkFor(key);
     }
 
     public record CreateProductRequest(

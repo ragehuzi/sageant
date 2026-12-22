@@ -1,8 +1,5 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
-using Azure.Storage.Blobs;
-using Azure.Storage.Blobs.Models;
-using Azure.Storage.Sas;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -18,8 +15,6 @@ namespace SageantWebApi.Controllers
     public class ProductImagesController : ControllerBase
     {
         private readonly AppDbContext _db;
-        private readonly IConfiguration _config;
-        private readonly ILogger<ProductImagesController> _logger;
 
         // allowed image file types and the biggest size (2 MB)
         private static readonly Dictionary<string, string> ImageTypes = new()
@@ -31,11 +26,9 @@ namespace SageantWebApi.Controllers
         };
         private const long MaxImageBytes = 2 * 1024 * 1024;
 
-        public ProductImagesController(AppDbContext db, IConfiguration config, ILogger<ProductImagesController> logger)
+        public ProductImagesController(AppDbContext db)
         {
             _db = db;
-            _config = config;
-            _logger = logger;
         }
 
         // org id from the token; our tokens always have it
@@ -88,24 +81,8 @@ namespace SageantWebApi.Controllers
             if (file.Length == 0 || file.Length > MaxImageBytes)
                 return BadRequest(new { message = "Image must be between 1 byte and 2 MB." });
 
-            var container = Container();
-
-            // a new name each time so nothing is overwritten
-            var newKey = $"products/{OrgId}/{productId}/image-{Guid.NewGuid():N}{ext}";
-            try
-            {
-                await using var stream = file.OpenReadStream();
-                await container.GetBlobClient(newKey).UploadAsync(stream, new BlobUploadOptions
-                {
-                    HttpHeaders = new BlobHttpHeaders { ContentType = file.ContentType }
-                });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Image upload failed for product {ProductId}", productId);
-                return StatusCode(StatusCodes.Status502BadGateway,
-                    new { message = "Image upload failed. Nothing was changed." });
-            }
+            // a new id each time so nothing is overwritten
+            var newKey = await FilesController.Save(_db, file);
 
             // images with the same product and variant (variant empty = product images)
             var group = await _db.ProductImages
@@ -135,8 +112,8 @@ namespace SageantWebApi.Controllers
             }
             catch
             {
-                // remove the uploaded file so it is not left behind
-                await DeleteBlob(container, newKey);
+                // remove the saved file so it is not left behind
+                await FilesController.Delete(_db, newKey);
                 throw;
             }
 
@@ -214,7 +191,7 @@ namespace SageantWebApi.Controllers
             await _db.SaveChangesAsync();
 
             // delete the file only after the save worked
-            await DeleteBlob(Container(), key);
+            await FilesController.Delete(_db, key);
 
             await NotificationsController.Add(_db, OrgId,
                 $"Image removed from product \"{await ProductTitle(image.ProductId)}\"", $"/inventory/products/edit?id={image.ProductId}");
@@ -237,44 +214,8 @@ namespace SageantWebApi.Controllers
             i.CreatedAt
         };
 
-        private BlobContainerClient Container() =>
-            new(_config["ImageStorage:ConnectionString"], _config["ImageStorage:Container"]);
-
-        // makes a read-only image link that stops working after 24 hours
-        private string? ImageUrl(string? key)
-        {
-            if (string.IsNullOrEmpty(key))
-                return null;
-
-            try
-            {
-                var blob = Container().GetBlobClient(key);
-                if (!blob.CanGenerateSasUri)
-                    return null;
-                return blob.GenerateSasUri(BlobSasPermissions.Read, DateTimeOffset.UtcNow.AddHours(24)).ToString();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Image link failed for key {Key}", key);
-                return null;
-            }
-        }
-
-        // removes a file; a failure is only logged
-        private async Task DeleteBlob(BlobContainerClient container, string? key)
-        {
-            if (string.IsNullOrEmpty(key))
-                return;
-
-            try
-            {
-                await container.GetBlobClient(key).DeleteIfExistsAsync();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Image delete failed: {Key}", key);
-            }
-        }
+        // link to the image file; null if there is none
+        private static string? ImageUrl(string? key) => FilesController.LinkFor(key);
     }
 
     public record UpdateImageRequest(

@@ -2,9 +2,6 @@ using System.ComponentModel.DataAnnotations;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using Azure.Storage.Blobs;
-using Azure.Storage.Blobs.Models;
-using Azure.Storage.Sas;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -243,31 +240,24 @@ namespace SageantWebApi.Controllers
             if (photo.Length == 0 || photo.Length > MaxPhotoBytes)
                 return BadRequest(new { message = "Photo must be between 1 byte and 2 MB." });
 
-            var container = Container();
-
-            // a new name each time so the old file is not overwritten
-            var newKey = $"users/{OrgId}/{id}/photo-{Guid.NewGuid():N}{ext}";
-            try
-            {
-                await using var stream = photo.OpenReadStream();
-                await container.GetBlobClient(newKey).UploadAsync(stream, new BlobUploadOptions
-                {
-                    HttpHeaders = new BlobHttpHeaders { ContentType = photo.ContentType }
-                });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Photo upload failed for user {UserId}", id);
-                return StatusCode(StatusCodes.Status502BadGateway,
-                    new { message = "Photo upload failed. Nothing was changed." });
-            }
+            // a new id each time so the old file is not overwritten
+            var newKey = await FilesController.Save(_db, photo);
 
             var oldKey = user.ProfileImageStorageKey;
             user.ProfileImageStorageKey = newKey;
-            await _db.SaveChangesAsync();
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch
+            {
+                // save failed, so remove the photo we just saved
+                await FilesController.Delete(_db, newKey);
+                throw;
+            }
 
             // delete the old file only after the save worked
-            await DeleteBlob(container, oldKey);
+            await FilesController.Delete(_db, oldKey);
 
             return Ok(ToResponse((await LoadUser(id))!));
         }
@@ -286,7 +276,7 @@ namespace SageantWebApi.Controllers
             {
                 user.ProfileImageStorageKey = null;
                 await _db.SaveChangesAsync();
-                await DeleteBlob(Container(), oldKey);
+                await FilesController.Delete(_db, oldKey);
             }
 
             return Ok(ToResponse((await LoadUser(id))!));
@@ -351,44 +341,8 @@ namespace SageantWebApi.Controllers
             return (new JwtSecurityTokenHandler().WriteToken(jwt), expiresAt);
         }
 
-        private BlobContainerClient Container() =>
-            new(_config["ImageStorage:ConnectionString"], _config["ImageStorage:Container"]);
-
-        // makes a read-only image link that stops working after 24 hours
-        private string? ImageUrl(string? key)
-        {
-            if (string.IsNullOrEmpty(key))
-                return null;
-
-            try
-            {
-                var blob = Container().GetBlobClient(key);
-                if (!blob.CanGenerateSasUri)
-                    return null;
-                return blob.GenerateSasUri(BlobSasPermissions.Read, DateTimeOffset.UtcNow.AddHours(24)).ToString();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Image link failed for key {Key}", key);
-                return null;
-            }
-        }
-
-        // removes a file; a failure is only logged
-        private async Task DeleteBlob(BlobContainerClient container, string? key)
-        {
-            if (string.IsNullOrEmpty(key))
-                return;
-
-            try
-            {
-                await container.GetBlobClient(key).DeleteIfExistsAsync();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Photo delete failed: {Key}", key);
-            }
-        }
+        // link to the image file; null if there is none
+        private static string? ImageUrl(string? key) => FilesController.LinkFor(key);
 
         // saves; returns false when a unique rule in the database is broken
         private async Task<bool> TrySave()

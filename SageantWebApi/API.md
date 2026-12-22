@@ -1,10 +1,6 @@
 # Sageant API
 
-<<<<<<< HEAD
-Last updated: 7 Dec 2026. 62 endpoints. This file lists what the code does today (read from `Controllers/`).
-=======
-Last updated: 7 Dec 2026. 64 endpoints. This file lists what the code does today (read from `Controllers/` and `Integrations/`).
->>>>>>> aa76d8603458d0a0505c1ba6edd869b5709c2b4e
+Last updated: 7 Dec 2026. 67 endpoints. This file lists what the code does today (read from `Controllers/` and `Integrations/`).
 
 - **Local:** `https://localhost:7232` or `http://localhost:5131` (Swagger UI: `/sageant`, Development only)
 - **Azure:** `https://sageant-api-gfeyeddhhsbcdvcr.eastasia-01.azurewebsites.net`
@@ -159,15 +155,6 @@ Code: [Controllers/CustomersController.cs](Controllers/CustomersController.cs)
 | 59 | PATCH | [/customers/{id}](#cus-patch) | org/user | Update a customer (only fields sent) |
 | 60 | DELETE | [/customers/{id}](#cus-delete) | org/user | Delete a customer with no orders |
 
-<<<<<<< HEAD
-### Notifications
-Code: [Controllers/NotificationsController.cs](Controllers/NotificationsController.cs)
-
-| # | Method | Route | Auth | What it does |
-|---|---|---|---|---|
-| 61 | GET | [/notifications](#not-list) | org/user | List notifications, newest first |
-| 62 | POST | [/notifications](#not-create) | org/user | Create a notification |
-=======
 ### Shopify (connect and orders)
 Code: [Integrations/Shopify/ShopifyController.cs](Integrations/Shopify/ShopifyController.cs), Shopify calls in [Integrations/Shopify/ShopifyClient.cs](Integrations/Shopify/ShopifyClient.cs)
 
@@ -177,7 +164,21 @@ Code: [Integrations/Shopify/ShopifyController.cs](Integrations/Shopify/ShopifyCo
 | 62 | GET | [/shopify/status](#shopify-status) | org | Is a store connected (domain and status only) |
 | 63 | GET | [/shopify/orders](#shopify-orders) | org | Latest 20 orders, read live from Shopify |
 | 64 | DELETE | [/shopify/disconnect](#shopify-disconnect) | org | Delete the connection and its cached token |
->>>>>>> aa76d8603458d0a0505c1ba6edd869b5709c2b4e
+
+### Notifications
+Code: [Controllers/NotificationsController.cs](Controllers/NotificationsController.cs)
+
+| # | Method | Route | Auth | What it does |
+|---|---|---|---|---|
+| 65 | GET | [/notifications](#not-list) | org/user | List notifications, newest first |
+| 66 | POST | [/notifications](#not-create) | org/user | Create a notification |
+
+### Files (images)
+Code: [Controllers/FilesController.cs](Controllers/FilesController.cs)
+
+| # | Method | Route | Auth | What it does |
+|---|---|---|---|---|
+| 67 | GET | [/files/{id}](#file-get) | none | Download an image saved in the database |
 
 ---
 
@@ -210,11 +211,11 @@ Permission codes are stored but **not checked yet**. A team member's token can o
 | 403 | A user token on an org-only route, or a token for another org's id | no body |
 | 404 | Row not found in your org | `{ "message": "... not found." }` |
 | 409 | Duplicate or blocked by related data | `{ "message": "..." }` |
-| 502 | Image upload to Blob Storage failed, or Shopify could not be reached / refused the request | `{ "message": "..." }` |
+| 502 | Shopify could not be reached / refused the request | `{ "message": "..." }` |
 
 ### Images
-- Images are stored in a private Blob container. The database keeps only the path (`...StorageKey`).
-- Responses also carry a `...Url` link: read-only and valid for 24 hours. It is `null` when there is no image or the link could not be made.
+- Images are stored in the Postgres table `image_files` (no Azure needed). The owner row keeps the file id as text in `...StorageKey` (a GUID like `4e5e03cc-5f84-4e10-bb0a-9bd2d2f4d9d1`).
+- Responses also carry a `...Url` link such as `/api/sageant/files/<id>` (see #67). It is open (no token needed), never expires, and is `null` when there is no image or the key is an old Azure path that was never moved.
 - Allowed image types: png, jpg, jpeg, webp. Max size 2 MB. Send them as `multipart/form-data` (Postman: Body, form-data, set the key type to File).
 
 ### PATCH rules
@@ -249,13 +250,13 @@ Create a new organisation. No token needed. No token is returned: the org must l
   "orgId": 3,
   "name": "Computer Zone",
   "website": "https://czone.example.com",
-  "logoStorageKey": "organisations/3/logo.png",
+  "logoStorageKey": "4e5e03cc-5f84-4e10-bb0a-9bd2d2f4d9d1",
   "currency": "PKR",
   "timezone": "Asia/Karachi",
   "message": null
 }
 ```
-- If the logo upload fails, the account is still created. `logoStorageKey` is `null` and `message` says the upload failed.
+- If the logo cannot be saved, the account is still created. `logoStorageKey` is `null` and `message` says so.
 - Currency (`PKR`) and timezone (`Asia/Karachi`) come from database defaults.
 
 **Errors:** `400` bad input or bad logo, `409` `"Email already registered."`
@@ -276,8 +277,8 @@ Email matching ignores upper and lower case.
 {
   "orgId": 3,
   "name": "Computer Zone",
-  "logoStorageKey": "organisations/3/logo.png",
-  "logoUrl": "https://...blob.core.windows.net/...?sv=...&sig=...",
+  "logoStorageKey": "4e5e03cc-5f84-4e10-bb0a-9bd2d2f4d9d1",
+  "logoUrl": "/api/sageant/files/4e5e03cc-5f84-4e10-bb0a-9bd2d2f4d9d1",
   "currency": "PKR",
   "timezone": "Asia/Karachi",
   "token": "eyJhbGciOi...",
@@ -315,7 +316,7 @@ Sorted by name.
 {
   "orgId": 3,
   "name": "Computer Zone",
-  "logoStorageKey": "organisations/3/logo.png",
+  "logoStorageKey": "4e5e03cc-5f84-4e10-bb0a-9bd2d2f4d9d1",
   "logoUrl": "https://...?sv=...&sig=...",
   "currency": "PKR",
   "timezone": "Asia/Karachi"
@@ -353,7 +354,7 @@ Sorted by name.
   "name": "Computer Zone",
   "email": "czone@gmail.com",
   "website": "https://czone.example.com",
-  "logoStorageKey": "organisations/3/logo-ab12cd34.png",
+  "logoStorageKey": "9a1b2c3d-0000-4000-8000-123456789abc",
   "logoUrl": "https://...?sv=...&sig=...",
   "currency": "PKR",
   "timezone": "Asia/Karachi"
@@ -362,7 +363,7 @@ Sorted by name.
 - A new logo gets a new file name. The old file is deleted only after the save works.
 - The token keeps the old `name` until the next login. Old tokens stay valid after a password change until they expire.
 
-**Errors:** `400` bad input / nothing to update / wrong or missing `currentPassword`, `401`, `403` id is not your org, `404`, `409` email taken, `502` logo upload failed (nothing was changed)
+**Errors:** `400` bad input / nothing to update / wrong or missing `currentPassword`, `401`, `403` id is not your org, `404`, `409` email taken
 
 ---
 
@@ -377,7 +378,7 @@ A user object, used in the responses below:
   "phone": "+923001234567",
   "roleId": 2,
   "roleName": "Manager",
-  "profileImageStorageKey": "users/3/5/photo-ab12cd34.png",
+  "profileImageStorageKey": "2c7d1e90-0000-4000-8000-abcdefabcdef",
   "profileImageUrl": "https://...?sv=...&sig=...",
   "isActive": true,
   "lastLoginAt": "2026-12-05T08:30:00Z",
@@ -515,7 +516,7 @@ After login, call `GET /roles/{user.roleId}/permissions` (#20) with this token t
 
 **Response `200`:** the user object, with a fresh `profileImageUrl`. The old photo file is deleted after the save works.
 
-**Errors:** `400` missing or bad photo, `404`, `502` upload failed (nothing was changed)
+**Errors:** `400` missing or bad photo, `404`
 
 ---
 
@@ -840,7 +841,7 @@ A name must be unique among categories with the same parent, ignoring upper and 
   ]
 }
 ```
-`specifications` (product) and `attributes` (variant) are the JSON objects saved with #32 and #35 (`{}` when empty). `images` (on the product) are the product's own images; `images` (on a variant) are that variant's images. Both are sorted by `sortOrder`, and `imageUrl` is a 24 hour read link. `totalCount` is the number of matching products before paging. A variant with no inventory row shows `onHand`, `reserved` and `available` as 0.
+`specifications` (product) and `attributes` (variant) are the JSON objects saved with #32 and #35 (`{}` when empty). `images` (on the product) are the product's own images; `images` (on a variant) are that variant's images. Both are sorted by `sortOrder`, and `imageUrl` is the open file link (`/api/sageant/files/<id>`). `totalCount` is the number of matching products before paging. A variant with no inventory row shows `onHand`, `reserved` and `available` as 0.
 
 **Errors:** `400` `{ "message": "..." }` for a bad `status`, `sortBy` or `sortDir`, `page` below 1, or `pageSize` below 1 or above 50. `401` no or bad token.
 
@@ -965,7 +966,7 @@ No stock row is created. Stock is not handled by this endpoint.
 
 ## Product images
 
-Images use the same storage rules as in **Common rules → Images** (png, jpg, jpeg, webp, max 2 MB, private blob, 24 hour read link).
+Images use the same storage rules as in **Common rules → Images** (png, jpg, jpeg, webp, max 2 MB, stored in the database, open file link).
 
 <a id="img-upload"></a>
 ### 38. POST /products/{productId}/images
@@ -985,7 +986,7 @@ A group is the product images (no variant), or the images of one variant. The fi
 
 **Response `201`:** `{ "imageId", "productId", "variantId", "storageKey", "imageUrl", "isPrimary", "sortOrder", "createdAt" }`
 
-**Errors:** `400` (no file, wrong type or size, variant not in this product, bad sortOrder), `404` product not found, `502` upload failed (nothing is saved)
+**Errors:** `400` (no file, wrong type or size, variant not in this product, bad sortOrder), `404` product not found
 
 ---
 
@@ -1021,7 +1022,7 @@ A group is the product images (no variant), or the images of one variant. The fi
 **Response `200`**
 ```json
 [
-  { "imageId": 3, "productId": 7, "variantId": null, "storageKey": "products/1/7/image-....png", "imageUrl": "https://...", "isPrimary": true, "sortOrder": 0, "createdAt": "2026-12-02T10:00:00Z" }
+  { "imageId": 3, "productId": 7, "variantId": null, "storageKey": "7f5f94d2-972f-42b5-83ec-f9efb46a7930", "imageUrl": "/api/sageant/files/7f5f94d2-972f-42b5-83ec-f9efb46a7930", "isPrimary": true, "sortOrder": 0, "createdAt": "2026-12-02T10:00:00Z" }
 ]
 ```
 
@@ -1331,50 +1332,6 @@ Send only the fields to change (same rules as POST). To clear a field send its f
 
 ---
 
-<<<<<<< HEAD
-## Notifications
-
-Notifications of the org (from the token), shown in the bell. Any valid token works for now. A notification is shown as:
-`{ "notificationId", "title", "link", "isRead", "createdAt" }`
-
-### Automatic notifications
-After every successful create, update and delete the API adds a notification by itself (same `notifications` table). The code is `NotificationsController.Add`, called from each controller after its save. If adding the notification fails, the action itself still succeeds. Titles are cut at 200 characters, and secrets are never named. "updated: ..." lists only the fields that were sent.
-
-| Action | Title example | Link |
-|---|---|---|
-| Order created / updated / deleted | `Order #12 created (total PKR 970,000.00)`, `Order #12 updated: orderStatus, note`, `Order #12 deleted` | `/orders/edit?id=12` (none when deleted) |
-| Order item added / updated / removed | `Item "Dell Latitude" added to order #12`, `... updated: quantity`, `... removed from order #12` | `/orders/edit?id=12` |
-| Product created / updated / deleted | `Product "Dell Latitude" created`, `... updated: title, status` | `/inventory/products/edit?id=5` (none when deleted) |
-| Variant created / updated / deleted | `Variant CZ-LAP-003 (Dell Latitude) created`, `... updated: price` | `/inventory/variants/edit?product=5&id=7` (none when deleted) |
-| Product image added / updated / removed | `Image added to product "Dell Latitude"` | `/inventory/products/edit?id=5` |
-| Customer created / updated / deleted | `Customer Ali Khan created`, `... updated: phone` (name, else email, else phone, else id) | `/customers/edit?id=3` (none when deleted) |
-| Stock updated | `Stock of CZ-LAP-003 updated: on hand 50, reserved 0` | `/inventory/variants/edit?product=5&id=7` |
-| Low stock (available is 5 or less after a stock update) | `Low stock: CZ-LAP-003 has 4 available` | same as stock |
-| Shopify integration created / updated | `Shopify integration created for my-store.myshopify.com`, `... updated: status` | `/shopify` |
-
-<a id="not-list"></a>
-### 61. GET /notifications
-
-| Query | Meaning |
-|---|---|
-| page, pageSize | default 1 and 20, pageSize 1 to 50 |
-
-Newest first. **Response `200`:** `{ "page", "pageSize", "totalCount", "items": [ notification, ... ] }`
-
-**Errors:** `400` bad page or pageSize
-
----
-
-<a id="not-create"></a>
-### 62. POST /notifications
-
-| Field | Rule |
-|---|---|
-| title | required, max 200, cannot be empty |
-| link | optional, max 255, the page opened on click, e.g. `/orders/1042` |
-
-`isRead` starts as `false`. **Response `201`:** the notification. **Errors:** `400`
-=======
 ## Shopify (connect and orders)
 
 Code lives in its own folder, `Integrations/Shopify/`. Org token only; the org always comes from the token. One connection per organisation (same `shopify_integrations` row as the group above). These endpoints never return the client secret or a Shopify token, and never log them. The secret is still stored as plain text (`TODO: encrypt`). Tokens come from Shopify's client credentials grant and are cached in memory per org until 5 minutes before they expire.
@@ -1440,4 +1397,61 @@ Deletes the org's `shopify_integrations` row and its cached token.
 **Response `204`**
 
 **Errors:** `404` Shopify is not connected
->>>>>>> aa76d8603458d0a0505c1ba6edd869b5709c2b4e
+
+---
+
+## Notifications
+
+Notifications of the org (from the token), shown in the bell. Any valid token works for now. A notification is shown as:
+`{ "notificationId", "title", "link", "isRead", "createdAt" }`
+
+### Automatic notifications
+After every successful create, update and delete the API adds a notification by itself (same `notifications` table). The code is `NotificationsController.Add`, called from each controller after its save. If adding the notification fails, the action itself still succeeds. Titles are cut at 200 characters, and secrets are never named. "updated: ..." lists only the fields that were sent.
+
+| Action | Title example | Link |
+|---|---|---|
+| Order created / updated / deleted | `Order #12 created (total PKR 970,000.00)`, `Order #12 updated: orderStatus, note`, `Order #12 deleted` | `/orders/edit?id=12` (none when deleted) |
+| Order item added / updated / removed | `Item "Dell Latitude" added to order #12`, `... updated: quantity`, `... removed from order #12` | `/orders/edit?id=12` |
+| Product created / updated / deleted | `Product "Dell Latitude" created`, `... updated: title, status` | `/inventory/products/edit?id=5` (none when deleted) |
+| Variant created / updated / deleted | `Variant CZ-LAP-003 (Dell Latitude) created`, `... updated: price` | `/inventory/variants/edit?product=5&id=7` (none when deleted) |
+| Product image added / updated / removed | `Image added to product "Dell Latitude"` | `/inventory/products/edit?id=5` |
+| Customer created / updated / deleted | `Customer Ali Khan created`, `... updated: phone` (name, else email, else phone, else id) | `/customers/edit?id=3` (none when deleted) |
+| Stock updated | `Stock of CZ-LAP-003 updated: on hand 50, reserved 0` | `/inventory/variants/edit?product=5&id=7` |
+| Low stock (available is 5 or less after a stock update) | `Low stock: CZ-LAP-003 has 4 available` | same as stock |
+| Shopify integration created / updated | `Shopify integration created for my-store.myshopify.com`, `... updated: status` | `/shopify` |
+
+<a id="not-list"></a>
+### 65. GET /notifications
+
+| Query | Meaning |
+|---|---|
+| page, pageSize | default 1 and 20, pageSize 1 to 50 |
+
+Newest first. **Response `200`:** `{ "page", "pageSize", "totalCount", "items": [ notification, ... ] }`
+
+**Errors:** `400` bad page or pageSize
+
+---
+
+<a id="not-create"></a>
+### 66. POST /notifications
+
+| Field | Rule |
+|---|---|
+| title | required, max 200, cannot be empty |
+| link | optional, max 255, the page opened on click, e.g. `/orders/1042` |
+
+`isRead` starts as `false`. **Response `201`:** the notification. **Errors:** `400`
+
+---
+
+## Files
+
+<a id="file-get"></a>
+### 67. GET /files/{id}
+
+Returns the image bytes (`Content-Type` is the type it was uploaded with). **No token needed**, because browser image tags cannot send one; the random file id (a GUID) is the secret, and it is only ever handed out in `...Url` fields. Every upload gets a new id, so the response is sent with `Cache-Control: public, max-age=31536000, immutable`.
+
+**Response `200`:** the image. **Errors:** `404` unknown id, or the id is not a GUID
+
+Files are saved by logo upload (#1, #5), user photo (#13) and product image upload (#38). They are deleted when the image is replaced or removed, and when its product is deleted.

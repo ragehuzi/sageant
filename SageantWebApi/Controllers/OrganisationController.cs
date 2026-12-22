@@ -2,9 +2,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using Azure.Storage.Blobs;
-using Azure.Storage.Blobs.Models;
-using Azure.Storage.Sas;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -86,25 +83,20 @@ namespace SageantWebApi.Controllers
             string? logoMessage = null;
             if (req.Logo is not null)
             {
+                string? key = null;
                 try
                 {
-                    var key = $"organisations/{org.OrgId}/logo{logoExt}";
-                    var container = new BlobContainerClient(
-                        _config["ImageStorage:ConnectionString"], _config["ImageStorage:Container"]);
-                    await using var stream = req.Logo.OpenReadStream();
-                    await container.GetBlobClient(key).UploadAsync(stream, new BlobUploadOptions
-                    {
-                        HttpHeaders = new BlobHttpHeaders { ContentType = req.Logo.ContentType }
-                    });
-
+                    key = await FilesController.Save(_db, req.Logo);
                     org.LogoStorageKey = key;
                     org.UpdatedAt = DateTime.UtcNow;
                     await _db.SaveChangesAsync();
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "Logo upload failed for org {OrgId}", org.OrgId);
-                    logoMessage = "Account created, but the logo upload failed. You can add the logo later.";
+                    _logger.LogError(ex, "Logo save failed for org {OrgId}", org.OrgId);
+                    await FilesController.Delete(_db, key);
+                    org.LogoStorageKey = null;
+                    logoMessage = "Account created, but the logo could not be saved. You can add the logo later.";
                 }
             }
 
@@ -260,29 +252,10 @@ namespace SageantWebApi.Controllers
                     return Conflict(new { message = "Email already registered." });
             }
 
-            var container = new BlobContainerClient(
-                _config["ImageStorage:ConnectionString"], _config["ImageStorage:Container"]);
-
-            // upload the new logo first; a new name each time so the old file is not overwritten
+            // save the new logo first; a new id each time so the old file is not overwritten
             string? newLogoKey = null;
             if (req.Logo is not null)
-            {
-                try
-                {
-                    newLogoKey = $"organisations/{id}/logo-{Guid.NewGuid():N}{logoExt}";
-                    await using var stream = req.Logo.OpenReadStream();
-                    await container.GetBlobClient(newLogoKey).UploadAsync(stream, new BlobUploadOptions
-                    {
-                        HttpHeaders = new BlobHttpHeaders { ContentType = req.Logo.ContentType }
-                    });
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Logo upload failed for org {OrgId}", id);
-                    return StatusCode(StatusCodes.Status502BadGateway,
-                        new { message = "Logo upload failed. Nothing was changed." });
-                }
-            }
+                newLogoKey = await FilesController.Save(_db, req.Logo);
 
             // apply only the fields that were sent
             var oldLogoKey = org.LogoStorageKey;
@@ -303,24 +276,14 @@ namespace SageantWebApi.Controllers
             }
             catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
             {
-                // save failed, so remove the logo we just uploaded
-                if (newLogoKey is not null)
-                    await container.GetBlobClient(newLogoKey).DeleteIfExistsAsync();
+                // save failed, so remove the logo we just saved
+                await FilesController.Delete(_db, newLogoKey);
                 return Conflict(new { message = "Email already registered." });
             }
 
             // delete the old logo file only after the save worked
-            if ((newLogoKey is not null || removeLogo) && oldLogoKey is not null)
-            {
-                try
-                {
-                    await container.GetBlobClient(oldLogoKey).DeleteIfExistsAsync();
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Old logo delete failed for org {OrgId}: {Key}", id, oldLogoKey);
-                }
-            }
+            if (newLogoKey is not null || removeLogo)
+                await FilesController.Delete(_db, oldLogoKey);
 
             return Ok(new
             {
@@ -335,26 +298,8 @@ namespace SageantWebApi.Controllers
             });
         }
 
-        // makes a read-only logo link that stops working after 24 hours
-        private string? LogoUrl(string? key)
-        {
-            if (string.IsNullOrEmpty(key))
-                return null;
-
-            try
-            {
-                var blob = new BlobContainerClient(
-                    _config["ImageStorage:ConnectionString"], _config["ImageStorage:Container"]).GetBlobClient(key);
-                if (!blob.CanGenerateSasUri)
-                    return null;
-                return blob.GenerateSasUri(BlobSasPermissions.Read, DateTimeOffset.UtcNow.AddHours(24)).ToString();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Logo link failed for key {Key}", key);
-                return null;
-            }
-        }
+        // link to the logo file; null if there is no logo
+        private static string? LogoUrl(string? key) => FilesController.LinkFor(key);
 
         // makes a signed token that holds the org id and name
         private (string Token, DateTime ExpiresAt) CreateToken(long orgId, string orgName)
